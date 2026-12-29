@@ -56,7 +56,7 @@ flowchart TD
 `modified_time`, `fingerprint`, `chunk_count`, `synced_at`, `web_link`. One document has many chunks,
 joined by `doc_id`. The fingerprint is what incremental sync compares.
 
-**Sync job** (in memory): `id`, `status`, `started_at`, `finished_at`, counts for found, indexed, skipped,
+**Sync job** (in memory): `id`, `status`, `started_at`, `finished_at`, `skipped_folders`, counts for found, indexed, skipped,
 deleted and failed, and a list of per-file errors.
 
 ## Request lifecycles

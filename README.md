@@ -222,6 +222,10 @@ The defaults are meant for one machine. Before other people can reach the API:
 ## Known limits
 
 - Scanned PDFs are reported as failed: there is no OCR. Sheets, slides and images are ignored.
+- Folders named `Archive` or `Restricted` are not read (`GDRIVE_EXCLUDE_FOLDERS`). The service has
+  no user accounts, so it cannot show a restricted file to some callers and hide it from others.
+- A table in a PDF arrives as lines of numbers without column names. The row is found, but the
+  model has to work out which number is which column.
 - The default LLM is small. It sometimes uses an excerpt that only shares a word with the question.
   A larger model is a change of three settings.
 - The embedding model is English-only.

@@ -348,7 +348,8 @@ same stand-in for Drive. Its files are not in this repository. It has sub-folder
   a 365-day refund window
 - a leave table in a Word file and a table of hotel limits in a PDF
 
-Sync reports now carry `skipped_folders`. The first sync:
+Sync reports now carry `skipped_folders`. The reports below are trimmed to the fields that matter
+here, and the answers in the tables are shortened. The first sync:
 
 ```json
 {
