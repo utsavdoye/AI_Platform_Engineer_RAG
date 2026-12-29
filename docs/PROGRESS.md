@@ -1,0 +1,20 @@
+# Progress
+
+An item is marked done once its checks have passed.
+
+| Item | Status | Checked by |
+|---|---|---|
+| M0 Foundation | In progress | |
+| FR-01 Google Drive connector | Not started | |
+| FR-02 Text extraction and cleaning | Not started | |
+| FR-03 Chunking with metadata | Not started | |
+| FR-04 Embeddings | Not started | |
+| FR-05 Vector storage and search | Not started | |
+| FR-06 Sync pipeline | Not started | |
+| FR-07 Grounded answers | Not started | |
+| FR-08 Incremental sync | Not started | |
+| FR-09 Async pipeline | Not started | |
+| FR-10 Metadata filtering | Not started | |
+| FR-11 Caching | Not started | |
+| FR-12 API key | Not started | |
+| FR-13 Docker | Not started | |
