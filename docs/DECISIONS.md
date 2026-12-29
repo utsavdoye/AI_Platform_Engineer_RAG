@@ -103,7 +103,9 @@ changes the index empties the whole cache.**
 Options: expire by time only, clear per document, clear everything.
 Time alone would serve an answer from a policy that has just been replaced. Clearing per document needs
 a record of which answers used which chunks. The cache is small and cheap to refill, so it is cleared
-in full, and only when a sync really indexed or deleted something.
+in full after every sync except one that skipped every file. A sync in which a file failed counts as a
+change, because the failure may have come after the index was already written to. An answer that was
+still being written when the cache was emptied is not stored.
 
 **21. In Docker, the LLM stays on the host.**
 Options: an Ollama container in the compose file, Ollama on the host.
