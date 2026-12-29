@@ -1,0 +1,127 @@
+"""The sync pipeline. For each file in the Drive folder:
+
+    download -> extract text -> clean -> chunk -> embed -> store
+
+One file failing is written into the report and the rest carry on.
+"""
+
+import asyncio
+import logging
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from app import config as C
+from app.connectors.gdrive import DriveClient, DriveError, DriveFile
+from app.embedding import embedder
+from app.filetypes import EXTENSIONS
+from app.processing.chunker import chunk_pages
+from app.processing.clean import clean, strip_repeated_lines
+from app.processing.extract import ExtractionError, extract
+from app.search.store import ChunkStore, StoreError
+
+log = logging.getLogger(__name__)
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+@dataclass
+class SyncJob:
+    """One run of the pipeline. This is also the report the API sends back."""
+
+    id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+    status: str = "running"  # running, completed or failed
+    started_at: str = field(default_factory=_now)
+    finished_at: str | None = None
+    found: int = 0  # supported files seen in Drive
+    indexed: int = 0
+    skipped: int = 0
+    deleted: int = 0
+    failed: int = 0
+    errors: list[dict] = field(default_factory=list)  # one {"file_name", "reason"} per failed file
+    error: str | None = None  # why the whole run stopped, if it did
+
+
+def build_chunks(f: DriveFile, data: bytes) -> list[dict]:
+    """The bytes of one file -> its chunks, each with text, vector and metadata, ready to store."""
+    pages = extract(data, f.mime_type)
+    texts = strip_repeated_lines([text for _, text in pages])
+    chunks = chunk_pages([(number, clean(text)) for (number, _), text in zip(pages, texts, strict=True)])
+    if not chunks:
+        raise ExtractionError("the file has no text")
+    # The file name and section are put in front of the text that gets embedded, so a question
+    # that names the document ("refund policy") lands on its chunks. The stored text is unchanged.
+    headed = ["\n".join([" | ".join(filter(None, [f.name, c.section])), c.text]) for c in chunks]
+    vectors = embedder.embed_documents(headed)
+    return [
+        {
+            "chunk_text": c.text,
+            "embedding": vector,
+            "doc_id": f.id,
+            "file_name": f.name,
+            "source": "gdrive",
+            "mime_type": f.mime_type,
+            "section": c.section,
+            "page": c.page,
+            "chunk_index": c.index,
+            "modified_time": f.modified_time or None,
+            "web_link": f.web_link,
+        }
+        for c, vector in zip(chunks, vectors, strict=True)
+    ]
+
+
+def _save(f: DriveFile, data: bytes) -> None:
+    """Keep a local copy of the file. download() has already checked that the id is a plain id."""
+    folder = Path(C.DATA_DIR) / "documents"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{f.id}{EXTENSIONS[f.mime_type]}").write_bytes(data)
+
+
+async def _sync_file(job: SyncJob, drive: DriveClient, store: ChunkStore, f: DriveFile) -> None:
+    try:
+        data = await drive.download(f)
+        _save(f, data)
+        # extracting and embedding are heavy CPU work, so they run in a worker thread
+        # and the server keeps answering other requests meanwhile
+        chunks = await asyncio.to_thread(build_chunks, f, data)
+        record = {
+            "doc_id": f.id,
+            "file_name": f.name,
+            "mime_type": f.mime_type,
+            "modified_time": f.modified_time or None,
+            "fingerprint": f.fingerprint,
+            "chunk_count": len(chunks),
+            "synced_at": _now(),
+            "web_link": f.web_link,
+        }
+        await asyncio.to_thread(store.replace_document, record, chunks)
+        job.indexed += 1
+    except (DriveError, ExtractionError, StoreError) as e:
+        reason = str(e)  # these messages are written for the person reading the report
+    except Exception:
+        log.exception("Sync failed for %s", f.name)
+        reason = "unexpected error, see the server log"
+    else:
+        return
+    job.failed += 1
+    job.errors.append({"file_name": f.name, "reason": reason})
+
+
+async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore) -> SyncJob:
+    try:
+        dimension = await asyncio.to_thread(embedder.dimension)
+        await asyncio.to_thread(store.ensure_indices, dimension)
+        files = await drive.list_files(C.GDRIVE_FOLDER_ID)
+        job.found = len(files)
+        for f in files:
+            await _sync_file(job, drive, store, f)
+        job.status = "completed"
+    except (DriveError, StoreError) as e:
+        # nothing can be done without Drive or without the index, so the whole run stops
+        job.status, job.error = "failed", str(e)
+    job.finished_at = _now()
+    return job

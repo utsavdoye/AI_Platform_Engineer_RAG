@@ -42,6 +42,11 @@ class DriveFile:
     size: int = 0  # bytes; 0 for Google Docs, which have no fixed size
     web_link: str = ""
 
+    @property
+    def fingerprint(self) -> str:
+        """Changes whenever the file's content or name changes. Stored with the indexed document."""
+        return f"{self.modified_time}|{self.md5}|{self.name}"
+
 
 class DriveClient:
     def __init__(self, credentials=None, transport: httpx.AsyncBaseTransport | None = None):

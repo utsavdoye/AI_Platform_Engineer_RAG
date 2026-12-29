@@ -8,4 +8,13 @@ TEXT = "text/plain"
 MARKDOWN = "text/markdown"
 MARKDOWN_OLD = "text/x-markdown"  # some uploads carry this older label
 
-SUPPORTED = {GOOGLE_DOC, PDF, DOCX, TEXT, MARKDOWN, MARKDOWN_OLD}
+# the extension a downloaded copy is saved with (a Google Doc arrives exported as Markdown)
+EXTENSIONS = {
+    GOOGLE_DOC: ".md",
+    PDF: ".pdf",
+    DOCX: ".docx",
+    TEXT: ".txt",
+    MARKDOWN: ".md",
+    MARKDOWN_OLD: ".md",
+}
+SUPPORTED = set(EXTENSIONS)
