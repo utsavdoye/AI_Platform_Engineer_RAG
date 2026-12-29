@@ -89,6 +89,7 @@ async def _answer(query: str, store: ChunkStore, filters: dict | None) -> dict:
     excerpts = [
         {
             "number": number,
+            "doc_id": hit.chunk["doc_id"],  # two files can share a name, never an id
             "file_name": hit.chunk["file_name"],
             "section": hit.chunk["section"],
             "page": hit.chunk["page"],

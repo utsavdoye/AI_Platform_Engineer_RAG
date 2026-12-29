@@ -12,7 +12,7 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 {
   "answer": "You have 100 nights from delivery to return a mattress, even if it has been slept on, provided a mattress protector was used [1].",
   "sources": ["refund_policy.pdf"],
-  "excerpts": [{"number": 1, "file_name": "refund_policy.pdf", "section": "2. Return Window", "page": 1, "score": 0.859, "text": "..."}],
+  "excerpts": [{"number": 1, "doc_id": "1AbC...", "file_name": "refund_policy.pdf", "section": "2. Return Window", "page": 1, "score": 0.859, "text": "..."}],
   "cached": false
 }
 ```

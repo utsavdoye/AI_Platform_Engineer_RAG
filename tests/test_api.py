@@ -112,8 +112,9 @@ def test_ask_answers_with_sources_and_the_excerpts_it_read(indexed):
     assert body["answer"] == "This is a stand-in reply that cites the first excerpt [1]."
     assert body["sources"] == ["refunds.txt"]
     [excerpt] = body["excerpts"]
-    assert (excerpt["number"], excerpt["file_name"], excerpt["text"]) == (
+    assert (excerpt["number"], excerpt["doc_id"], excerpt["file_name"], excerpt["text"]) == (
         1,
+        "t1",
         "refunds.txt",
         "Refunds are paid within 14 days.",
     )

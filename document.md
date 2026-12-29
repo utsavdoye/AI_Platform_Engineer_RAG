@@ -366,7 +366,7 @@ contains files the model really used**, not every file that was retrieved.
 {
   "answer": "... within 30 days of delivery for a full refund [5]. ...",
   "sources": ["refund_policy.pdf"],
-  "excerpts": [{"number": 1, "file_name": "refund_policy.pdf", "section": "1. Purpose", "page": 1, "score": 0.777, "text": "..."}],
+  "excerpts": [{"number": 1, "doc_id": "1AbC...", "file_name": "refund_policy.pdf", "section": "1. Purpose", "page": 1, "score": 0.777, "text": "..."}],
   "cached": false
 }
 ```

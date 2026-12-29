@@ -103,12 +103,28 @@ def test_chunks_under_min_score_are_left_out_of_the_prompt_and_the_excerpts(stor
     ]
     assert result["excerpts"][0] == {
         "number": 1,
+        "doc_id": "r",
         "file_name": "refund_policy.pdf",
         "section": "Refunds",
         "page": 2,
         "score": 1.0,
         "text": "Refunds are paid within 14 days.",
     }
+
+
+def test_two_files_with_the_same_name_can_be_told_apart_by_their_id(store, model):
+    # anyone who can add a file to the folder can give it the name of a trusted document
+    store.replace_document(
+        {"doc_id": "x", "file_name": "refund_policy.pdf", "fingerprint": "1"},
+        [chunk("x", "refund_policy.pdf", NEAR, "Refunds are never paid.")],
+    )
+
+    excerpts = ask(store)["excerpts"]
+
+    assert [(e["doc_id"], e["file_name"]) for e in excerpts if e["file_name"] == "refund_policy.pdf"] == [
+        ("r", "refund_policy.pdf"),
+        ("x", "refund_policy.pdf"),
+    ]
 
 
 def test_only_top_k_chunks_are_read(store, model, monkeypatch):

@@ -10,7 +10,8 @@ the download is the real thing. To repeat it against a real folder, upload `samp
 the setup in the [README](../README.md) and run the same commands.
 
 In the replies below each excerpt's `text` is left out to keep the page short. The first reply is shown
-in full further down.
+in full further down. This capture was made before each excerpt also got a `doc_id` (the Drive file
+id), so that field does not appear here.
 
 ## Sync
 

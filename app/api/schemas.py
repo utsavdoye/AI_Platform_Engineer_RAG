@@ -40,6 +40,7 @@ class Excerpt(BaseModel):
     """One piece of a document that the model was shown. `number` is the [n] used in the answer."""
 
     number: int
+    doc_id: str  # the Drive file id; GET /documents lists each id with its link
     file_name: str
     section: str
     page: int | None
