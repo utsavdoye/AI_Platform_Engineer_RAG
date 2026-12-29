@@ -1,0 +1,35 @@
+"""Step 2 of processing: tidy the text without changing what it says."""
+
+import re
+import unicodedata
+from collections import Counter
+
+
+def clean(text: str) -> str:
+    # NFKC folds look-alike characters into plain ones: the "fi" ligature becomes f + i,
+    # a non-breaking space becomes a normal space
+    text = unicodedata.normalize("NFKC", text)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    # drop control and invisible characters (Unicode category C), keeping newlines and tabs
+    text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch)[0] != "C")
+    text = re.sub(r"([a-z])-\n([a-z])", r"\1\2", text)  # "compli-\nance" -> "compliance"
+    text = re.sub(r"[^\S\n]+", " ", text)  # runs of spaces and tabs -> one space
+    text = re.sub(r" ?\n ?", "\n", text)  # no spaces around a line break
+    text = re.sub(r"\n{3,}", "\n\n", text)  # at most one blank line
+    return text.strip()
+
+
+def strip_repeated_lines(pages: list[str]) -> list[str]:
+    """Drop lines that repeat on most pages of a PDF: running headers, footers, page numbers."""
+    if len(pages) < 3:
+        return pages
+
+    def key(line: str) -> str:
+        # digits become '#', so "Page 1 of 9" and "Page 2 of 9" count as the same line
+        return re.sub(r"\d+", "#", line.strip().lower())
+
+    counts = Counter()
+    for page in pages:
+        counts.update({key(line) for line in page.splitlines() if line.strip() and len(line) <= 80})
+    repeated = {k for k, n in counts.items() if n >= max(3, 0.6 * len(pages))}
+    return ["\n".join(line for line in page.splitlines() if key(line) not in repeated) for page in pages]

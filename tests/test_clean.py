@@ -1,0 +1,37 @@
+"""FR-02: cleaning and normalising extracted text."""
+
+from app.processing.clean import clean, strip_repeated_lines
+
+
+def test_ligatures_and_odd_spaces_become_plain_characters():
+    assert clean("The ﬁnal\u00a0oﬃce policy") == "The final office policy"
+
+
+def test_invisible_and_control_characters_are_removed():
+    assert clean("re\u200bfund\x00 pol\u00adicy\x0c") == "refund policy"
+
+
+def test_a_word_hyphenated_across_a_line_break_is_rejoined():
+    assert clean("our compli-\nance rules") == "our compliance rules"
+
+
+def test_whitespace_is_collapsed_but_paragraph_breaks_survive():
+    assert clean("one   two\t three  \r\n\r\n\n\n  four ") == "one two three\n\nfour"
+
+
+def test_lines_repeating_on_most_pages_are_dropped():
+    pages = [
+        "Acme Confidential\nRefunds take 14 days.\nPage 1 of 3",
+        "Acme Confidential\nReturns need a receipt.\nPage 2 of 3",
+        "Acme Confidential\nContact support.\nPage 3 of 3",
+    ]
+    assert strip_repeated_lines(pages) == [
+        "Refunds take 14 days.",
+        "Returns need a receipt.",
+        "Contact support.",
+    ]
+
+
+def test_short_documents_are_left_alone():
+    pages = ["Same line\nA", "Same line\nB"]
+    assert strip_repeated_lines(pages) == pages
