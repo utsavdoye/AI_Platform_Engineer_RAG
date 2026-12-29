@@ -129,6 +129,17 @@ def test_an_empty_folder_completes_with_nothing_found():
     assert (job.status, job.found, job.indexed, job.failed) == ("completed", 0, 0, 0)
 
 
+def test_a_sync_without_a_folder_id_fails_and_says_what_to_set(monkeypatch):
+    monkeypatch.setattr(C, "GDRIVE_FOLDER_ID", "")
+    drive, store = FakeDrive(), FakeStore()
+    drive.add("t1", "refunds.txt", TEXT, REFUNDS)
+
+    job = run(drive, store)
+
+    assert job.status == "failed" and "GDRIVE_FOLDER_ID is not set" in job.error
+    assert store.docs == {} and drive.downloads == []
+
+
 def test_when_drive_refuses_the_run_fails_and_says_why():
     def no_access(request):
         return httpx.Response(404, json={"error": {"message": "File not found: abc"}})

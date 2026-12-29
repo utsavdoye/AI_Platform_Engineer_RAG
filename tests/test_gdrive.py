@@ -142,3 +142,11 @@ def test_gives_up_after_four_tries():
 def test_a_strange_folder_id_is_rejected(bad):
     with pytest.raises(DriveError, match="GDRIVE_FOLDER_ID"):
         asyncio.run(FakeDrive().client().list_files(bad))
+
+
+def test_a_missing_folder_id_is_refused_before_drive_is_asked_anything():
+    drive = FakeDrive()
+    drive.add("x1", "shared by a stranger.txt", "text/plain", b"hello")
+
+    with pytest.raises(DriveError, match="GDRIVE_FOLDER_ID is not set"):
+        asyncio.run(drive.client().list_files(""))

@@ -102,12 +102,13 @@ class DriveClient:
         hint = _HINTS.get(r.status_code)
         raise DriveError(f"Google Drive answered {r.status_code}{f' ({hint})' if hint else ''}: {detail}")
 
-    async def list_files(self, folder_id: str = "") -> list[DriveFile]:
-        """Every supported file in the folder and its sub-folders.
-
-        With no folder id: every supported file the service account can see.
-        """
-        if folder_id and not _ID.fullmatch(folder_id):
+    async def list_files(self, folder_id: str) -> list[DriveFile]:
+        """Every supported file in the folder and its sub-folders."""
+        if not folder_id:
+            # Without a folder, Drive would list every file anyone has shared with the service
+            # account, and anybody who learns its address can share a file with it.
+            raise DriveError("GDRIVE_FOLDER_ID is not set. Put the id of the Drive folder to read in .env.")
+        if not _ID.fullmatch(folder_id):
             # the id goes into Drive's query string, so anything unusual is refused
             raise DriveError("GDRIVE_FOLDER_ID may only contain letters, digits, '-' and '_'")
         found: dict[str, DriveFile] = {}
@@ -115,7 +116,7 @@ class DriveClient:
         while folders:
             folder = folders.pop()
             params = {
-                "q": f"'{folder}' in parents and trashed = false" if folder else "trashed = false",
+                "q": f"'{folder}' in parents and trashed = false",
                 "fields": _FIELDS,
                 "pageSize": 200,
                 "supportsAllDrives": "true",
@@ -125,8 +126,7 @@ class DriveClient:
                 page = (await self._get("/files", params)).json()
                 for f in page.get("files", []):
                     if f["mimeType"] == FOLDER:
-                        # without a start folder the flat listing already covers everything
-                        if folder and f["id"] not in visited and _ID.fullmatch(f["id"]):
+                        if f["id"] not in visited and _ID.fullmatch(f["id"]):
                             visited.add(f["id"])
                             folders.append(f["id"])
                     elif f["mimeType"] in SUPPORTED:
