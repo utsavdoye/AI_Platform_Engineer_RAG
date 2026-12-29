@@ -23,9 +23,9 @@ def data_dir(monkeypatch, tmp_path):
     return tmp_path
 
 
-def run(drive, store) -> SyncJob:
+def run(drive, store, full=False) -> SyncJob:
     client = drive.client() if isinstance(drive, FakeDrive) else drive
-    return asyncio.run(run_sync(SyncJob(), client, store))
+    return asyncio.run(run_sync(SyncJob(), client, store, full=full))
 
 
 def test_every_supported_file_type_is_indexed():
@@ -170,3 +170,95 @@ def test_the_pipeline_writes_into_a_real_opensearch(opensearch_store):
         "refunds.txt",
         "travel.pdf",
     ]
+
+
+# --- FR-08: incremental sync ---
+
+
+@pytest.fixture
+def synced():
+    """A fake Drive with two files and a store that has already synced them once."""
+    drive, store = FakeDrive(), FakeStore()
+    drive.add("t1", "refunds.txt", TEXT, REFUNDS)
+    drive.add("t2", "leave.txt", TEXT, b"Everyone gets 20 days of paid leave.")
+    run(drive, store)
+    drive.downloads.clear()
+    return drive, store
+
+
+def test_a_second_sync_with_no_changes_downloads_nothing(synced):
+    drive, store = synced
+
+    job = run(drive, store)
+
+    assert drive.downloads == []
+    assert (job.found, job.skipped, job.indexed, job.deleted) == (2, 2, 0, 0)
+
+
+def test_a_file_with_a_new_modified_time_is_indexed_again_and_replaces_the_old_text(synced):
+    drive, store = synced
+    drive.add("t1", "refunds.txt", TEXT, b"Refunds now take 5 days.", modified="2026-02-02T00:00:00.000Z")
+
+    job = run(drive, store)
+
+    assert drive.downloads == ["t1"]
+    assert (job.indexed, job.skipped) == (1, 1)
+    assert [c["chunk_text"] for c in store.chunks["t1"]] == ["Refunds now take 5 days."]
+
+
+def test_a_changed_checksum_alone_triggers_a_new_index(synced):
+    drive, store = synced
+    drive.meta["t1"]["md5Checksum"] = "0123abcd"
+
+    assert run(drive, store).indexed == 1
+
+
+def test_a_renamed_file_is_indexed_again_and_the_old_name_is_gone(synced):
+    drive, store = synced
+    drive.meta["t1"]["name"] = "refund-policy-2027.txt"
+
+    job = run(drive, store)
+
+    assert job.indexed == 1
+    assert {c["file_name"] for c in store.chunks["t1"]} == {"refund-policy-2027.txt"}
+    assert [d["file_name"] for d in store.list_documents()] == ["leave.txt", "refund-policy-2027.txt"]
+
+
+def test_a_file_removed_from_drive_is_removed_from_the_index_and_the_data_folder(synced, data_dir):
+    drive, store = synced
+    drive.remove("t1")
+
+    job = run(drive, store)
+
+    assert (job.found, job.deleted, job.skipped) == (1, 1, 1)
+    assert list(store.docs) == ["t2"] and list(store.chunks) == ["t2"]
+    assert [p.name for p in (data_dir / "documents").iterdir()] == ["t2.txt"]
+
+
+def test_a_full_sync_rebuilds_everything(synced):
+    drive, store = synced
+
+    job = run(drive, store, full=True)
+
+    assert sorted(drive.downloads) == ["t1", "t2"]
+    assert (job.indexed, job.skipped) == (2, 0)
+
+
+def test_a_file_that_failed_is_tried_again_on_the_next_sync():
+    drive, store = FakeDrive(), FakeStore()
+    drive.add("p1", "broken.pdf", PDF, b"this is not a pdf")
+    assert run(drive, store).failed == 1
+
+    job = run(drive, store)
+
+    assert (job.failed, job.skipped) == (1, 0)
+
+
+def test_a_file_that_starts_failing_keeps_its_last_good_version(synced):
+    drive, store = synced
+    drive.add("t1", "refunds.txt", TEXT, b"   ", modified="2026-02-02T00:00:00.000Z")
+
+    job = run(drive, store)
+
+    assert job.errors == [{"file_name": "refunds.txt", "reason": "the file has no text"}]
+    assert [c["chunk_text"] for c in store.chunks["t1"]] == [REFUNDS.decode()]

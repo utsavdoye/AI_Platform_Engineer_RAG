@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app import config as C
-from app.api.schemas import AskRequest, AskResponse, DocumentInfo
+from app.api.schemas import AskRequest, AskResponse, DocumentInfo, SyncRequest
 from app.connectors.gdrive import DriveClient, DriveError
 from app.pipeline.sync import SyncJob, run_sync
 from app.rag.answer import answer
@@ -65,10 +65,11 @@ def health(store: Store) -> dict:
 
 
 @app.post("/sync-drive")
-async def sync_drive(drive: Drive, store: Store) -> SyncJob:
-    """Read the Drive folder and index every supported file. Answers with the report when done."""
+async def sync_drive(drive: Drive, store: Store, options: SyncRequest | None = None) -> SyncJob:
+    """Bring the index in line with the Drive folder: new and changed files are indexed, unchanged
+    ones are skipped, deleted ones are removed. Send `{"full": true}` to rebuild from nothing."""
     try:
-        return await run_sync(SyncJob(), drive, store)
+        return await run_sync(SyncJob(), drive, store, full=bool(options and options.full))
     finally:
         await drive.aclose()
 

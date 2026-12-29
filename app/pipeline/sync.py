@@ -1,8 +1,9 @@
-"""The sync pipeline. For each file in the Drive folder:
+"""The sync pipeline. For each new or changed file in the Drive folder:
 
     download -> extract text -> clean -> chunk -> embed -> store
 
-One file failing is written into the report and the rest carry on.
+A file that has not changed since the last sync is skipped, and a file that is gone from Drive is
+removed from the index. One file failing is written into the report and the rest carry on.
 """
 
 import asyncio
@@ -38,8 +39,8 @@ class SyncJob:
     finished_at: str | None = None
     found: int = 0  # supported files seen in Drive
     indexed: int = 0
-    skipped: int = 0
-    deleted: int = 0
+    skipped: int = 0  # unchanged since the last sync, so not downloaded again
+    deleted: int = 0  # gone from Drive, so removed from the index
     failed: int = 0
     errors: list[dict] = field(default_factory=list)  # one {"file_name", "reason"} per failed file
     error: str | None = None  # why the whole run stopped, if it did
@@ -81,6 +82,11 @@ def _save(f: DriveFile, data: bytes) -> None:
     (folder / f"{f.id}{EXTENSIONS[f.mime_type]}").write_bytes(data)
 
 
+def _remove_saved(doc_id: str) -> None:
+    for copy in (Path(C.DATA_DIR) / "documents").glob(f"{doc_id}.*"):
+        copy.unlink()
+
+
 async def _sync_file(job: SyncJob, drive: DriveClient, store: ChunkStore, f: DriveFile) -> None:
     try:
         data = await drive.download(f)
@@ -111,14 +117,24 @@ async def _sync_file(job: SyncJob, drive: DriveClient, store: ChunkStore, f: Dri
     job.errors.append({"file_name": f.name, "reason": reason})
 
 
-async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore) -> SyncJob:
+async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bool = False) -> SyncJob:
+    """Make the index match the Drive folder. `full` throws the index away first and rebuilds it."""
     try:
         dimension = await asyncio.to_thread(embedder.dimension)
-        await asyncio.to_thread(store.ensure_indices, dimension)
+        await asyncio.to_thread(store.reset if full else store.ensure_indices, dimension)
         files = await drive.list_files(C.GDRIVE_FOLDER_ID)
         job.found = len(files)
+        # what the index holds now: doc_id -> fingerprint (modified time, checksum and name)
+        known = await asyncio.to_thread(store.document_states)
         for f in files:
-            await _sync_file(job, drive, store, f)
+            if known.get(f.id) == f.fingerprint:
+                job.skipped += 1
+            else:
+                await _sync_file(job, drive, store, f)
+        for doc_id in known.keys() - {f.id for f in files}:
+            await asyncio.to_thread(store.delete_document, doc_id)
+            _remove_saved(doc_id)
+            job.deleted += 1
         job.status = "completed"
     except (DriveError, StoreError) as e:
         # nothing can be done without Drive or without the index, so the whole run stops

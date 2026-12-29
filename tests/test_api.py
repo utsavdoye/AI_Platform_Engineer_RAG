@@ -131,3 +131,15 @@ def test_ask_answers_502_when_the_llm_fails(indexed, monkeypatch):
 
     assert response.status_code == 502
     assert response.json() == {"detail": "The LLM answered 401: check LLM_API_KEY"}
+
+
+def test_sync_drive_skips_unchanged_files_unless_a_full_sync_is_asked_for(api, drive):
+    drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
+    api.post("/sync-drive")
+
+    again = api.post("/sync-drive").json()
+    full = api.post("/sync-drive", json={"full": True}).json()
+
+    assert (again["skipped"], again["indexed"]) == (1, 0)
+    assert (full["skipped"], full["indexed"]) == (0, 1)
+    assert api.post("/sync-drive", json={"fulll": True}).status_code == 422
