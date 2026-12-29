@@ -1,1 +1,40 @@
-# AI_Platform_Engineer_RAG
+# Drive RAG
+
+Ask questions about the documents in a Google Drive folder and get answers with their sources.
+
+The service connects to Google Drive, reads PDFs, Google Docs and text files, cuts them into chunks,
+turns the chunks into vectors, stores them in OpenSearch, and answers questions from them with an LLM.
+
+> Work in progress. [docs/PROGRESS.md](docs/PROGRESS.md) shows what is built so far.
+
+## Run it
+
+You need Python 3.13.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+uvicorn app.api.main:app --reload
+```
+
+Then open http://127.0.0.1:8000/health. The API docs page is at http://127.0.0.1:8000/docs.
+
+## Test it
+
+```bash
+ruff check . && ruff format --check .
+pytest -q
+```
+
+## Docs
+
+| File | What it holds |
+|---|---|
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | What the system must do, with acceptance criteria |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data, request flow, failure cases |
+| [docs/TECH_STACK.md](docs/TECH_STACK.md) | Each tool and why it was chosen |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | What is done and verified |
+| [docs/BEST_PRACTICES.md](docs/BEST_PRACTICES.md) | Coding conventions |

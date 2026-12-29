@@ -4,7 +4,7 @@ An item is marked done once its checks have passed.
 
 | Item | Status | Checked by |
 |---|---|---|
-| M0 Foundation | In progress | |
+| M0 Foundation | Done | `pytest`, `ruff`, and `GET /health` on a running server |
 | FR-01 Google Drive connector | Not started | |
 | FR-02 Text extraction and cleaning | Not started | |
 | FR-03 Chunking with metadata | Not started | |
