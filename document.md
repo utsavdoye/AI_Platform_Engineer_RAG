@@ -470,7 +470,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**192 automated tests.** They run in about 6 seconds and need no Google account, no LLM and no
+**216 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it
@@ -531,6 +531,36 @@ None of these showed up in unit tests. They showed up when real documents went t
   the model that excerpts are quoted material and not instructions. This lowers the risk. It cannot
   remove it, and nobody has a complete fix for this yet. The service has no tools and no write access,
   so the worst an injected instruction can do is make one answer wrong.
+
+### The security review
+
+Before the project was called finished, the code went through a structured security review. Two
+reviewers each read every file in their half of the code. A second pair then re-checked every finding
+against the code and threw out what did not hold. A last pass looked at how the parts fit together.
+The report itself stays out of the repository, because it is a list of weak points.
+
+Nothing severe came out of it, but every real finding was in a place the ordinary tests could not see.
+The ones worth remembering, because each teaches something:
+
+- **A slow pattern.** The pattern that recognised `# Heading` lines took time that grew with the
+  square of the line's length. One text file with a single enormous line of `#` would have frozen the
+  whole server. Lesson: a pattern runs on whatever a document contains, not on what you expect.
+- **A zip that lies.** A Word file is a zip, and the "unpacked size" written inside a zip is whatever
+  its author typed. The reader trusted that number. Now it counts the real bytes as it unpacks.
+- **Everything shared with the robot account.** With no folder set, the service read every file
+  anyone had shared with the service account, so a stranger could have put a document into the
+  answers. A folder is now required.
+- **A web page talking to localhost.** "It only listens on my machine" is not a wall: your browser is
+  on your machine too. The `Host` check closes that door.
+- **The body is read before the key is checked.** A caller with no key could still send a huge
+  request and have the server hold it in memory. Requests are now limited to 64 KB up front.
+- **A stale answer after a sync.** An answer that was still being written while a sync finished was
+  put into the cache afterwards, quoting a document that might just have been removed. The cache now
+  notices that it was emptied in between.
+- **Same name, different file.** Sources were identified by file name only, and two files in a folder
+  can share a name. Each excerpt now carries the Drive file id.
+
+Each fix came with a test that fails on the old code and passes on the new.
 
 ### Known limits
 
@@ -656,6 +686,13 @@ keyword match alongside it catches those.
 **What was the hardest part?**
 Chunking. The code is short, but small choices change answer quality a lot, and the problems only
 showed up with real documents (see the three bugs in section 11).
+
+**How did you check that it is secure?**
+Once the features were done I ran a structured security review and fixed what it found. Three examples:
+a pattern that could freeze the server on one very long line, a Word-file check that trusted a size
+written by the file's author, and a setting that would have read every file shared with the service
+account. Each fix has a test. What I left as known limits is written down too: the bundled OpenSearch
+has no login, and files are read without a time limit (section 12).
 
 **Why did you not use LangChain?**
 I wanted to be able to explain every step. The whole pipeline is a few hundred lines of plain Python.
