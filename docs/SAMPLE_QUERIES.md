@@ -293,7 +293,7 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 
 ### Nothing to do with the documents
 
-No chunk reaches `MIN_SCORE`, so the LLM is never called. This reply took a few milliseconds.
+No chunk reaches `MIN_SCORE`, so the LLM is never called. This reply took 47 milliseconds.
 
 ```bash
 curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
@@ -313,7 +313,7 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 
 ### Served from the cache
 
-Different capitals, same question. No search and no LLM call: the first reply took 9 seconds (the model was loading), this one 2 milliseconds.
+Different capitals, same question. No search and no LLM call: the first reply took 9 seconds, this one 4 milliseconds.
 
 ```bash
 curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
@@ -334,6 +334,22 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
   "cached": true
 }
 ```
+
+## How long things took
+
+Measured with `curl` on an Apple-silicon laptop, everything running locally.
+
+| Call | Time |
+|---|---|
+| First sync of the five files, including loading the embedding model | 8.8 s |
+| Second sync, nothing changed | 0.015 s |
+| First question after start-up (Ollama loads the LLM) | 9.2 s |
+| Later questions | 1.7 to 2.8 s |
+| A repeated question, from the cache | 0.004 s |
+| A question refused before the LLM | 0.047 s |
+
+Nearly all of the time for a question is the LLM writing. Embedding the question and searching take
+well under a tenth of a second together.
 
 ## A bad request
 
