@@ -31,6 +31,28 @@ app = FastAPI(
 # so anything not addressed to one of our own names is answered with 400.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=C.ALLOWED_HOSTS)
 
+_MAX_BODY_BYTES = 64 * 1024  # the largest valid request, a 1000-character question with filters, is a few KB
+
+
+@app.middleware("http")
+async def limit_body_size(request: Request, call_next):
+    """Refuse a large request body before it is read.
+
+    FastAPI reads the whole body before it checks the API key, so without this anyone who can
+    reach the port could make the server hold as much memory as they care to send.
+    """
+    try:
+        fits = 0 <= int(request.headers.get("content-length", "0")) <= _MAX_BODY_BYTES
+    except ValueError:
+        fits = False
+    # a body sent in chunks does not say how long it is, so it is refused as well
+    if not fits or "transfer-encoding" in request.headers:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": f"The request body may be at most {_MAX_BODY_BYTES // 1024} KB."},
+        )
+    return await call_next(request)
+
 
 @lru_cache
 def get_store() -> ChunkStore:

@@ -325,3 +325,14 @@ def test_a_request_addressed_to_another_host_name_is_refused(api):
     assert api.get("/documents", headers={"host": "evil.example"}).status_code == 400
     assert api.get("/documents", headers={"host": "localhost:8000"}).status_code == 200
     assert api.get("/documents", headers={"host": "127.0.0.1:8000"}).status_code == 200
+
+
+def test_a_body_over_the_size_limit_is_refused_before_it_is_read(api, monkeypatch):
+    monkeypatch.setattr(C, "API_KEY", "s3cret-key")  # no key is sent: the size is checked first
+    huge = b'{"query": "' + b"a" * 70_000 + b'"}'
+    json_type = {"content-type": "application/json"}
+
+    assert api.post("/ask", content=huge, headers=json_type).status_code == 413
+    # sent in chunks, a body does not say how long it is
+    assert api.post("/ask", content=iter([b'{"query": "hi"}']), headers=json_type).status_code == 413
+    assert api.post("/ask", content=b'{"query": "hi"}', headers=json_type).status_code == 401
