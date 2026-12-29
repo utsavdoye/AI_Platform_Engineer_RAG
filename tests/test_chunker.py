@@ -1,5 +1,7 @@
 """FR-03: cutting text into chunks."""
 
+import time
+
 import pytest
 
 from app import config as C
@@ -94,6 +96,8 @@ def test_chunks_are_numbered_and_remember_their_page():
     [
         ("# Leave Policy", "Leave Policy"),
         ("## **Carry Over**", "Carry Over"),
+        ("## Carry Over ##", "Carry Over"),
+        ("# ###", None),
         ("REFUND POLICY", "REFUND POLICY"),
         ("2.1 Refund Eligibility", "2.1 Refund Eligibility"),
         ("Refund Eligibility", "Refund Eligibility"),
@@ -109,3 +113,14 @@ def test_chunks_are_numbered_and_remember_their_page():
 )
 def test_heading_detection(line, expected):
     assert is_heading(line) == expected
+
+
+def test_a_huge_line_is_handled_at_once():
+    # the first heading pattern took time that grew with the square of the line length:
+    # a line like this one would have kept the server busy for hours
+    line = "# " + "#" * 1_000_000 + "a"
+    started = time.perf_counter()
+
+    assert is_heading(line) is None
+    assert len(chunk_pages([(None, line)])) == 1
+    assert time.perf_counter() - started < 2

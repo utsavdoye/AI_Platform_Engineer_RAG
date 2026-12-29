@@ -37,7 +37,8 @@ class _Unit:
     repeat: bool = False  # copied from the previous chunk as overlap
 
 
-_MD_HEADING = re.compile(r"^#{1,6}\s+(.+?)[\s#]*$")
+_MD_HEADING = re.compile(r"^#{1,6}\s+(.+)$")
+_MAX_HEADING_CHARS = 200  # no real heading is longer than this
 _BULLET = re.compile(r"^(?:[-*•–]|\(?[a-z0-9]{1,2}[.)])\s")
 _NUMBERING = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
 # a sentence ends at . ! or ? followed by a space and a capital letter, digit or opening quote
@@ -50,9 +51,13 @@ def is_heading(line: str) -> str | None:
     Markdown headings are certain (Google Docs and Word files arrive with them). For PDFs and text
     files we guess: a short line with no closing punctuation, written in capitals or Title Case.
     """
+    if len(line) > _MAX_HEADING_CHARS:
+        # also keeps the checks below cheap: a document can hold one line of several megabytes
+        return None
     markdown = _MD_HEADING.match(line)
     if markdown:
-        return markdown.group(1).strip("*_ ")
+        # "## Title ##" is a heading too, so closing '#' marks are dropped
+        return markdown.group(1).rstrip("# \t").strip("*_ ") or None
     words = _NUMBERING.sub("", line).split()
     numbered = bool(_NUMBERING.match(line))
     # "1. Purpose" can be a heading or a list item, so a numbered line goes on to the Title Case
