@@ -1,0 +1,7 @@
+-r requirements.txt
+# test runner
+pytest==9.2.0
+# lint and format
+ruff==0.17.8
+# FastAPI's test client needs it
+httpx==0.29.0

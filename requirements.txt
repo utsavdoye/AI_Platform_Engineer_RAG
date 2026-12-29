@@ -1,0 +1,4 @@
+# web framework: validates request bodies and serves the API docs page
+fastapi==0.170.1
+# the server that runs the FastAPI app
+uvicorn[standard]==0.58.0

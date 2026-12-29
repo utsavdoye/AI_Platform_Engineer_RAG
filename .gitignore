@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# settings with secrets: copy .env.example to .env
+.env
+# the Google service-account key lives here and must never be committed
+credentials/
+# files downloaded from Drive (a sync rebuilds them)
+data/
+security-audit/
