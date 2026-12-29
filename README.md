@@ -168,6 +168,7 @@ likely to touch:
 | Variable | Default | Meaning |
 |---|---|---|
 | `GDRIVE_FOLDER_ID` | empty | The folder to read. Required: a sync without it fails and says so |
+| `GDRIVE_EXCLUDE_FOLDERS` | `Archive,Restricted` | Sub-folders with these names are not read at all. The sync report lists them under `skipped_folders`. Empty reads every folder |
 | `LLM_MODEL` | `llama3.2:3b` | The model that writes the answers |
 | `TOP_K` | `5` | How many chunks the LLM reads per question |
 | `MIN_SCORE` | `0.5` | Chunks less similar than this are ignored |

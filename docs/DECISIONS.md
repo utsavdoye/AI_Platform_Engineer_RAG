@@ -141,3 +141,17 @@ Options for each: fix it now, or accept it as a known limit of a service that ru
   excerpts are data, and an answer can only name files that were retrieved for the question. No
   prompt removes the risk fully. The damage stops at a wrong answer: the model has no tools and
   cannot change anything.
+
+**25. Folders named Archive or Restricted are not read.**
+Options: index everything in the folder, mark old or confidential files with metadata and filter
+them when answering, or leave whole folders out at sync time.
+Indexing everything gave two wrong results on a test folder. A question about the refund policy was
+answered from the current policy and a superseded one in `Archive/` mixed together, and a question
+about salaries was answered from a file in `Restricted/`. The service has no user accounts, so it
+cannot decide who may see what: anything in the index can be read by every caller. A filter at
+answer time would still store the restricted text, and the model would still have to be trusted to
+tell an old version from a new one. Leaving the folder out is one check in the listing code and
+nothing from it ever leaves Drive. The names are a setting, `GDRIVE_EXCLUDE_FOLDERS`, and the sync
+report lists every folder that was left out, so the skip is never silent. Text such as
+"Confidential" inside a file is not used as the signal: ordinary policies carry that word too.
+

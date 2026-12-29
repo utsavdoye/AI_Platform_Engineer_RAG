@@ -217,6 +217,12 @@ returns long lists in pages, so the code keeps asking for the next page until th
 It keeps only the types it can read: PDF, Google Docs, Word (`.docx`), plain text and Markdown.
 Anything else (images, spreadsheets) is ignored.
 
+It does not walk into a sub-folder named **Archive** or **Restricted** (the setting
+`GDRIVE_EXCLUDE_FOLDERS`). An archive holds old versions: with both the 2024 and the current refund
+policy in the index, the answer mixed the two. And the service has no logins, so anything it indexes
+can be read by anyone who can ask a question: a salary file must never get in. The report lists the
+folders it left out under `skipped_folders`, so nothing is skipped in silence.
+
 If Google says "too many requests" or has a hiccup, the code waits and tries again: 1 second, then 2,
 then 4. This is called **exponential backoff**.
 
@@ -306,7 +312,7 @@ Everything goes into OpenSearch, in two "indices" (tables):
 When the sync finishes, you get a report like this:
 
 ```json
-{"status": "completed", "found": 5, "indexed": 5, "skipped": 0, "deleted": 0, "failed": 0, "errors": []}
+{"status": "completed", "found": 5, "skipped_folders": [], "indexed": 5, "skipped": 0, "deleted": 0, "failed": 0, "errors": []}
 ```
 
 If one file is broken, that one file is listed under `errors` with a reason, and the others are still
@@ -471,7 +477,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**219 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**222 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it

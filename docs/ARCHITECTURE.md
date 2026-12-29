@@ -64,7 +64,8 @@ deleted and failed, and a list of per-file errors.
 **Sync**
 
 1. The API checks that no job is running and that the credentials file exists, then answers 202.
-2. The job lists the folder (and sub-folders) in Drive.
+2. The job lists the folder (and sub-folders) in Drive. A sub-folder named in
+   `GDRIVE_EXCLUDE_FOLDERS` is not entered, and the report names it.
 3. It reads the stored fingerprints. Unchanged files are skipped. Files gone from Drive are deleted from
    the index.
 4. Changed files are downloaded, a few at a time. Each one is saved to disk, turned into text, cleaned,
@@ -96,6 +97,7 @@ deleted and failed, and a list of per-file errors.
 | Folder not shared with the service account | The job fails with Drive's 404 or 403 explained |
 | Drive rate limit or a 5xx | Retried with exponential backoff, then reported |
 | Drive cannot be read during a full sync | The job fails and the index is left as it was |
+| A folder holds old versions or restricted files | Its name goes on `GDRIVE_EXCLUDE_FOLDERS` (default `Archive,Restricted`): nothing in it is read |
 | One file is corrupt, scanned or too large | That file is listed under `errors`, the rest are indexed |
 | OpenSearch is down | `/health` reports it, sync and ask answer 503 |
 | LLM is down or slow | `/ask` answers 502. Nothing is cached |
