@@ -18,3 +18,11 @@ An item is marked done once its checks have passed.
 | FR-11 Caching | Done | 6 tests under "caching" in `tests/test_answer.py` and 1 in `tests/test_api.py`: a repeat makes no search and no LLM call, entries expire, a sync that changes the index empties the cache |
 | FR-12 API key | Done | 19 cases in `tests/test_api.py`: each protected endpoint answers 401 without the key, with a wrong one and with a near miss; `/health` stays open; the comparison goes through `hmac.compare_digest` |
 | FR-13 Docker | Done | `docker compose up -d --build` on a Mac: both containers report healthy, `/health` answers `opensearch: up`, the API runs as a non-root user and reaches Ollama on the host |
+| Sample documents, queries and outputs | Done | `docs/SAMPLE_QUERIES.md`: captured from a running instance with the real models, timings measured with `curl` |
+| Plain-language guide | Done | `document.md`, checked against the code and the measured numbers |
+| Security review | Not started | - |
+
+## Still open
+
+- A run against a real Google Drive folder. Everything up to the HTTP call is tested with a fake Drive;
+  the real call needs the owner's service-account key.
