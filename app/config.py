@@ -34,3 +34,14 @@ FAKE_MODELS = os.getenv("FAKE_MODELS", "0") == "1"  # offline stand-ins for the 
 # --- Search ---
 # For a cluster with a login, put it in the URL: https://user:password@host:9200
 OPENSEARCH_URL = os.getenv("OPENSEARCH_URL", "http://localhost:9200")
+
+# --- Answering ---
+TOP_K = int(os.getenv("TOP_K", "5"))  # how many chunks the LLM gets to read
+# Chunks scoring below this are treated as "not about the question". Measured on the sample documents.
+MIN_SCORE = float(os.getenv("MIN_SCORE", "0.5"))
+
+# --- LLM: any server that speaks the OpenAI-style /chat/completions format ---
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")  # Ollama on this machine
+LLM_API_KEY = os.getenv("LLM_API_KEY", "")  # Ollama needs none
+LLM_MODEL = os.getenv("LLM_MODEL", "llama3.2:3b")
+LLM_TIMEOUT_SECONDS = float(os.getenv("LLM_TIMEOUT_SECONDS", "120"))  # a local model can be slow
