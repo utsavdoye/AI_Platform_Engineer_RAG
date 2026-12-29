@@ -44,8 +44,10 @@ async def _run(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bool) 
         await run_sync(job, drive, store, full)
     finally:
         await drive.aclose()
-        if full or job.indexed or job.deleted:
-            cache.answers.clear()  # the documents changed, so remembered answers may be out of date
+        # Only a run that skipped every file is sure to have left the index alone. A run that
+        # failed half-way may have changed it without counting the change.
+        if full or job.indexed or job.deleted or job.failed or job.status != "completed":
+            cache.answers.clear()  # remembered answers may be out of date
 
 
 def get(job_id: str) -> SyncJob | None:

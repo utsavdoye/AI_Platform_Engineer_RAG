@@ -227,6 +227,17 @@ def test_a_failed_llm_call_is_not_cached(store, model, monkeypatch):
     assert ask(store)["cached"] is False
 
 
+def test_an_answer_written_while_a_sync_emptied_the_cache_is_not_kept(store, model, monkeypatch):
+    async def chat(system, user):
+        cache.answers.clear()  # a sync finishes while the model is still writing
+        return "Refunds are paid within 14 days [1]."
+
+    monkeypatch.setattr(llm, "chat", chat)
+
+    assert ask(store)["cached"] is False
+    assert ask(store)["cached"] is False  # the first answer was not stored
+
+
 def test_the_cache_holds_a_limited_number_of_answers():
     small = cache.TTLCache(max_items=2)
     for key in "abc":

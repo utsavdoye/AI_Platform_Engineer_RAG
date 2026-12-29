@@ -15,6 +15,7 @@ class TTLCache:
     def __init__(self, max_items: int = 500):
         self.max_items = max_items
         self._items: dict = {}  # key -> (time stored, value), oldest first
+        self.clears = 0  # how often the cache was emptied, so a slow answer can tell it is out of date
 
     def get(self, key):
         entry = self._items.get(key)
@@ -36,6 +37,7 @@ class TTLCache:
 
     def clear(self) -> None:
         self._items.clear()
+        self.clears += 1
 
 
 answers = TTLCache()

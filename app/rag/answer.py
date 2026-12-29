@@ -67,8 +67,12 @@ async def answer(query: str, store: ChunkStore, filters: dict | None = None) -> 
     cached = cache.answers.get(key)
     if cached:
         return {**cached, "cached": True}
+    clears = cache.answers.clears
     result = await _answer(query, store, filters)  # an LLM failure raises here and is not cached
-    cache.answers.set(key, result)
+    if cache.answers.clears == clears:
+        # otherwise a sync emptied the cache while the model was writing, and this answer
+        # may quote a document that has just been removed or replaced
+        cache.answers.set(key, result)
     return {**result, "cached": False}
 
 

@@ -274,6 +274,17 @@ def test_ask_says_when_an_answer_came_from_the_cache_and_a_sync_that_changes_the
     assert indexed.post("/ask", json=question).json()["cached"] is False
 
 
+def test_a_sync_in_which_a_file_failed_empties_the_cache_too(indexed, drive):
+    # a file that fails half-way may already have changed the index without being counted
+    question = {"query": "When are refunds paid?"}
+    indexed.post("/ask", json=question)
+    assert indexed.post("/ask", json=question).json()["cached"] is True
+
+    drive.add("t0", "blank.txt", TEXT, b"")
+    assert indexed.post("/sync-drive?wait=true").json()["failed"] == 1
+    assert indexed.post("/ask", json=question).json()["cached"] is False
+
+
 # --- FR-12: API key ---
 
 PROTECTED = [
