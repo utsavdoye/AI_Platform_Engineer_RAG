@@ -8,6 +8,9 @@ import os
 DATA_DIR = os.getenv("DATA_DIR", "data")  # downloaded Drive files are kept here
 # When set, callers must send it in an X-API-Key header. Empty leaves the API open (local use).
 API_KEY = os.getenv("API_KEY", "")
+# The host names this API answers to; a request addressed to any other name is refused.
+# On a server, set it to the server's own name, for example ALLOWED_HOSTS=api.example.com
+ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").replace(" ", "").split(",")
 
 # --- Google Drive ---
 # Path to the service-account key file (JSON) downloaded from Google Cloud

@@ -318,3 +318,10 @@ def test_keys_are_compared_in_constant_time(api, monkeypatch):
 
 def test_with_no_key_set_the_api_is_open(api):
     assert api.get("/documents").status_code == 200
+
+
+def test_a_request_addressed_to_another_host_name_is_refused(api):
+    # a web page that points its own domain at 127.0.0.1 arrives with that domain in the Host header
+    assert api.get("/documents", headers={"host": "evil.example"}).status_code == 400
+    assert api.get("/documents", headers={"host": "localhost:8000"}).status_code == 200
+    assert api.get("/documents", headers={"host": "127.0.0.1:8000"}).status_code == 200

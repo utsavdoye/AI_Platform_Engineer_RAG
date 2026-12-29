@@ -6,6 +6,7 @@ from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 
 from app import config as C
@@ -25,6 +26,10 @@ app = FastAPI(
     version="0.1.0",
     description="Ask questions about the documents in a Google Drive folder.",
 )
+# A web page can point its own domain at 127.0.0.1 and then talk to a service on this machine
+# as if it were its own site. Such a request still carries the page's domain in its Host header,
+# so anything not addressed to one of our own names is answered with 400.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=C.ALLOWED_HOSTS)
 
 
 @lru_cache

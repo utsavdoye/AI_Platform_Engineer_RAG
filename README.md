@@ -173,6 +173,7 @@ likely to touch:
 | `MIN_SCORE` | `0.5` | Chunks less similar than this are ignored |
 | `CACHE_TTL_SECONDS` | `300` | How long an answer is remembered. `0` switches the cache off |
 | `API_KEY` | empty | When set, callers must send it as `X-API-Key` |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | The host names the API answers to. Any other `Host` header gets 400 |
 
 ## Test it
 
