@@ -19,6 +19,16 @@ def test_whitespace_is_collapsed_but_paragraph_breaks_survive():
     assert clean("one   two\t three  \r\n\r\n\n\n  four ") == "one two three\n\nfour"
 
 
+def test_a_very_long_run_without_spaces_is_broken_into_pieces():
+    blob = "A1b2" * 100_000  # 400,000 characters, no space
+
+    words = clean("Normal words first. " + blob).split()
+
+    assert max(map(len, words)) == 100
+    assert "".join(words[3:]) == blob  # nothing was lost, only spaces were added
+    assert clean("https://example.com/a-normal-link") == "https://example.com/a-normal-link"
+
+
 def test_lines_repeating_on_most_pages_are_dropped():
     pages = [
         "Acme Confidential\nRefunds take 14 days.\nPage 1 of 3",

@@ -4,6 +4,8 @@ import re
 import unicodedata
 from collections import Counter
 
+_MAX_WORD = 100
+
 
 def clean(text: str) -> str:
     # NFKC folds look-alike characters into plain ones: the "fi" ligature becomes f + i,
@@ -16,6 +18,9 @@ def clean(text: str) -> str:
     text = re.sub(r"[^\S\n]+", " ", text)  # runs of spaces and tabs -> one space
     text = re.sub(r" ?\n ?", "\n", text)  # no spaces around a line break
     text = re.sub(r"\n{3,}", "\n\n", text)  # at most one blank line
+    # Chunks are measured in words. A megabyte with no space in it (a pasted key, a data blob)
+    # would count as one word and make one enormous chunk, so a space goes in every 100 characters.
+    text = re.sub(rf"(\S{{{_MAX_WORD}}})(?=\S)", r"\1 ", text)
     return text.strip()
 
 
