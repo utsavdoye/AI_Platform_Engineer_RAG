@@ -1,0 +1,23 @@
+IT SECURITY PROCEDURE
+
+This procedure applies to everyone who uses a Kestrel Home Goods laptop, phone or account.
+
+PASSWORDS AND SIGN-IN
+
+Passwords must be at least 14 characters long and are stored in the company password manager. Two-factor authentication is required on every company account. Passwords are changed only when there is a sign of compromise, not on a fixed schedule.
+
+LAPTOPS
+
+Laptops lock automatically after 5 minutes without use. Disk encryption is switched on by IT before a laptop is handed over. Security updates are installed within 7 days of release. Only software from the approved list may be installed.
+
+REPORTING AN INCIDENT
+
+A lost or stolen device is reported to the IT helpdesk within 1 hour, by phone on extension 4400 or by email to security@kestrelhome.example. IT wipes the device remotely. A suspicious email is forwarded to phishing@kestrelhome.example and then deleted. Nobody is blamed for reporting a mistake quickly.
+
+CUSTOMER DATA
+
+Customer data stays in the order system and the support tool. It is never copied to personal devices, spreadsheets on a laptop or personal email. Access to payment details is limited to the Finance team.
+
+LEAVING THE COMPANY
+
+Accounts are closed on the employee's last working day. Laptops and badges are returned to IT before 5 pm on that day.
