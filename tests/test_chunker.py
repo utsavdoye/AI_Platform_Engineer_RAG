@@ -135,7 +135,36 @@ def test_table_rows_stay_on_their_own_lines():
     assert chunk.text.splitlines() == [
         "Days of leave a year.",
         "| Type | Earned | Sick |",  # the |----| line under the header is dropped: it has no words
-        "| Intern | 6 | 4 |",
-        "| HR | 12 | 6 |",  # all capitals, but a table row is never a heading
+        "Type: Intern | Earned: 6 | Sick: 4",  # each value sits next to the name of its column
+        "Type: HR | Earned: 12 | Sick: 6",
+    ]
+    assert chunk.section == ""
+
+
+def test_table_row_with_a_different_number_of_cells_is_left_as_it_is():
+    (chunk,) = chunk_pages([(None, "| Type | Earned |\n| Intern | 6 | 4 |\n\n| A | B |\n| HR | INR |")])
+    assert chunk.text.splitlines() == [
+        "| Type | Earned |",
+        "| Intern | 6 | 4 |",  # three cells under two column names: not guessed at
+        "| A | B |",  # a blank line ends a table, so this is the header of a new one
+        "A: HR | B: INR",  # all capitals, but a table row is never a heading
+    ]
+    assert chunk.section == ""
+
+
+def test_number_rows_of_a_pdf_table_keep_their_lines_and_are_not_headings():
+    # pypdf gives a table as one line per row. "G7, Tier 2 6400 1450" is short and capitalised, so
+    # it passed for a heading: the table was cut off from its column header, and the text after
+    # it was filed under a section named after a row.
+    intro = (
+        "Claims must be sent within thirty days with receipts, and the daily limits depend on grade and city."
+    )
+    rows = "Grade and city tier Hotel Meals\nG6, Tier 1 5950 1350\nG7, Tier 2 6400 1450"
+    (chunk,) = chunk_pages([(1, f"{intro}\n{rows}\nAsk the travel desk about other grades.")])
+    assert chunk.text.splitlines() == [
+        f"{intro} Grade and city tier Hotel Meals",
+        "G6, Tier 1 5950 1350",
+        "G7, Tier 2 6400 1450",
+        "Ask the travel desk about other grades.",
     ]
     assert chunk.section == ""

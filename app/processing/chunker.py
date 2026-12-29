@@ -78,6 +78,37 @@ def is_heading(line: str) -> str | None:
     return None
 
 
+def _is_table_row(line: str) -> bool:
+    """A line cut from a table: a Markdown row, or a line that is mostly numbers.
+
+    pypdf gives a table as one line per row, such as "G7, Tier 2 6400 1450 1020". That line is short
+    and capitalised, so without this check it passes for a heading.
+    """
+    if line.startswith("|"):  # from a Google Doc or a Word table
+        return True
+    if len(line) > _MAX_HEADING_CHARS:
+        return False
+    words = line.split()
+    numbers = sum(w.replace(",", "").replace(".", "").strip("%()+-").isdigit() for w in words)
+    return numbers >= 2 and numbers * 2 >= len(words)
+
+
+def _named_cells(row: str, header: list[str]) -> tuple[str, list[str]]:
+    """A Markdown table row with each value next to its column name: "Type: Intern | Earned: 6".
+
+    "| Intern | 6 | 4 |" does not say what its numbers are, and a small model reads the wrong
+    column. The first row of a table names the columns: it is kept as it is and returned as the
+    header for the rows after it.
+    """
+    cells = [cell.strip() for cell in row.strip("|").split("|")]
+    if not header:
+        return row, cells
+    if len(cells) != len(header):  # a merged cell or a stray '|': better left alone than mislabelled
+        return row, header
+    named = [f"{name}: {cell}" if name else cell for name, cell in zip(header, cells, strict=True)]
+    return " | ".join(named), header
+
+
 def _sentences(text: str) -> list[str]:
     out = []
     for sentence in _SENTENCE_END.split(text):
@@ -98,20 +129,26 @@ def _units(pages: list[Page]) -> list[_Unit]:
             units.append(_Unit(sentence, page, section, new_line=i == 0))
         paragraph.clear()
 
+    header: list[str] = []  # the column names of the Markdown table being read
     for page, text in pages:
         paragraph: list[str] = []
         for line in text.split("\n"):
             line = line.strip()
-            row = line.startswith("|")  # a Markdown table row, from a Google Doc or a Word table
+            row = _is_table_row(line)
             heading = is_heading(line) if line and not row else None
+            if not line.startswith("|"):
+                header = []  # a Markdown table ends at the first line that is not one of its rows
             if not line:
                 close(paragraph, page)
             elif row:
                 # Each row keeps its own line. Joined like ordinary lines, the rows run together
                 # and the columns can no longer be told apart.
                 close(paragraph, page)
-                if not _TABLE_RULE.fullmatch(line):
-                    units.append(_Unit(line, page, section, new_line=True))
+                if _TABLE_RULE.fullmatch(line):
+                    continue
+                if line.startswith("|"):
+                    line, header = _named_cells(line, header)
+                units.append(_Unit(line, page, section, new_line=True))
             elif heading:
                 close(paragraph, page)
                 section = heading
