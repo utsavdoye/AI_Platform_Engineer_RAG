@@ -109,6 +109,15 @@ def test_docx_with_an_unusual_compression_method_is_refused(method):
         extract(make_docx([(None, "hello")], compression=method), DOCX)
 
 
+def test_docx_made_of_too_many_elements_is_refused(monkeypatch):
+    data = make_docx([(None, "one"), (None, "two"), (None, "three")])
+    assert extract(data, DOCX) == [(None, "one\n\ntwo\n\nthree")]
+
+    monkeypatch.setattr(extract_module, "_MAX_DOCX_TAGS", 10)
+    with pytest.raises(ExtractionError, match="more elements"):
+        extract(data, DOCX)
+
+
 def test_docx_with_an_odd_heading_style_name_is_read_as_plain_text():
     # "²".isdigit() is True but int("²") fails: this style name used to crash the reader
     ((_, text),) = extract(make_docx([("Heading²", "Gifts")]), DOCX)

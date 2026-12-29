@@ -10,6 +10,9 @@ Page = tuple[int | None, str]  # (page number, text). Only PDFs have page number
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"  # Word's XML namespace
 _MAX_DOCX_XML = 50 * 1024 * 1024  # refuse a .docx whose text part unzips to more than this
+# Every XML element becomes an object in memory, far larger than its few bytes of text. A thousand
+# pages of real writing stay under this; a file made of millions of empty elements does not.
+_MAX_DOCX_TAGS = 1_000_000
 # A small PDF can be built to unpack into a huge one. Real documents stay far below both limits.
 _MAX_PDF_PAGES = 5000
 _MAX_PDF_CHARS = 20_000_000  # about three million words
@@ -83,6 +86,8 @@ def _docx(data: bytes) -> str:
     if "<!DOCTYPE" in xml or "<!ENTITY" in xml:
         # Word never writes a DTD. One here means a crafted file built to exhaust memory.
         raise ExtractionError("the .docx contains a DTD and was refused")
+    if xml.count("<") > _MAX_DOCX_TAGS:
+        raise ExtractionError("the .docx has more elements than the service accepts")
     try:
         root = ElementTree.fromstring(xml)  # noqa: S314 - DTDs are refused just above
     except ElementTree.ParseError as e:
