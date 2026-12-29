@@ -21,6 +21,14 @@ uvicorn app.api.main:app --reload
 
 Then open http://127.0.0.1:8000/health. The API docs page is at http://127.0.0.1:8000/docs.
 
+## Endpoints
+
+| Call | What it does |
+|---|---|
+| `GET /health` | Says the service is up and whether it can reach OpenSearch |
+| `POST /sync-drive` | Reads the Drive folder, indexes every supported file and returns a report |
+| `GET /documents` | Lists the indexed documents |
+
 ## Test it
 
 ```bash
