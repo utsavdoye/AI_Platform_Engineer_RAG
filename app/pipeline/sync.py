@@ -83,8 +83,11 @@ def _save(f: DriveFile, data: bytes) -> None:
 
 
 def _remove_saved(doc_id: str) -> None:
-    for copy in (Path(C.DATA_DIR) / "documents").glob(f"{doc_id}.*"):
-        copy.unlink()
+    # The id comes back from the index, so it is only compared with file names. Putting it into
+    # a path or a glob pattern would let a planted id such as "../../x" reach other folders.
+    for copy in (Path(C.DATA_DIR) / "documents").glob("*"):
+        if copy.stem == doc_id:
+            copy.unlink()
 
 
 async def _sync_file(job: SyncJob, drive: DriveClient, store: ChunkStore, f: DriveFile) -> None:
@@ -109,7 +112,7 @@ async def _sync_file(job: SyncJob, drive: DriveClient, store: ChunkStore, f: Dri
     except (DriveError, ExtractionError, StoreError) as e:
         reason = str(e)  # these messages are written for the person reading the report
     except Exception:
-        log.exception("Sync failed for %s", f.name)
+        log.exception("Sync failed for %r", f.name)  # %r: a name with a line break stays on one line
         reason = "unexpected error, see the server log"
     else:
         return

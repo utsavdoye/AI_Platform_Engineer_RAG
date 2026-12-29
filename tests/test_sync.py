@@ -235,6 +235,35 @@ def test_a_file_removed_from_drive_is_removed_from_the_index_and_the_data_folder
     assert [p.name for p in (data_dir / "documents").iterdir()] == ["t2.txt"]
 
 
+def test_a_planted_document_id_cannot_delete_files_outside_the_data_folder(synced, data_dir):
+    drive, store = synced
+    outside = data_dir / "keep.txt"
+    outside.write_text("not a Drive file")
+    # ids come back from the index, which another program could have written to
+    store.docs["../keep"] = {"doc_id": "../keep", "file_name": "x", "fingerprint": "x"}
+    store.docs["../*"] = {"doc_id": "../*", "file_name": "y", "fingerprint": "y"}
+
+    job = run(drive, store)
+
+    assert job.status == "completed" and job.deleted == 2
+    assert outside.exists()
+    assert sorted(p.name for p in (data_dir / "documents").iterdir()) == ["t1.txt", "t2.txt"]
+
+
+def test_a_file_name_with_a_line_break_stays_on_one_log_line(monkeypatch, caplog):
+    def explode(f, data):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(sync, "build_chunks", explode)
+    drive = FakeDrive()
+    drive.add("t1", "a.txt\nERROR forged line", TEXT, REFUNDS)
+
+    run(drive, FakeStore())
+
+    (record,) = [r for r in caplog.records if r.name == "app.pipeline.sync"]
+    assert "\n" not in record.getMessage()
+
+
 def test_a_full_sync_rebuilds_everything(synced):
     drive, store = synced
 
