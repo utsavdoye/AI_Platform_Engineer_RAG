@@ -37,6 +37,18 @@ def test_pdf_without_text_fails_with_a_reason():
         extract(make_pdf([""]), PDF)
 
 
+def test_pdf_with_too_many_pages_or_too_much_text_is_refused(monkeypatch):
+    pdf = make_pdf(["Page one.", "Page two.", "Page three."])
+    monkeypatch.setattr(extract_module, "_MAX_PDF_PAGES", 2)
+    with pytest.raises(ExtractionError, match="more than 2 pages"):
+        extract(pdf, PDF)
+
+    monkeypatch.setattr(extract_module, "_MAX_PDF_PAGES", 3)
+    monkeypatch.setattr(extract_module, "_MAX_PDF_CHARS", 12)
+    with pytest.raises(ExtractionError, match="more text"):
+        extract(pdf, PDF)
+
+
 def test_bytes_that_are_not_a_pdf_fail_with_a_reason():
     with pytest.raises(ExtractionError, match="PDF"):
         extract(b"this is not a pdf", PDF)

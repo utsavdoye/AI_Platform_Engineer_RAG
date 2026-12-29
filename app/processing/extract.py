@@ -10,6 +10,9 @@ Page = tuple[int | None, str]  # (page number, text). Only PDFs have page number
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"  # Word's XML namespace
 _MAX_DOCX_XML = 50 * 1024 * 1024  # refuse a .docx whose text part unzips to more than this
+# A small PDF can be built to unpack into a huge one. Real documents stay far below both limits.
+_MAX_PDF_PAGES = 5000
+_MAX_PDF_CHARS = 20_000_000  # about three million words
 
 
 class ExtractionError(Exception):
@@ -42,7 +45,15 @@ def _pdf(data: bytes) -> list[Page]:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted and not reader.decrypt(""):
             raise ExtractionError("the PDF is password-protected")
-        pages = [(number, page.extract_text() or "") for number, page in enumerate(reader.pages, start=1)]
+        if len(reader.pages) > _MAX_PDF_PAGES:
+            raise ExtractionError(f"the PDF has more than {_MAX_PDF_PAGES} pages")
+        pages, total = [], 0
+        for number, page in enumerate(reader.pages, start=1):
+            text = page.extract_text() or ""
+            total += len(text)
+            if total > _MAX_PDF_CHARS:
+                raise ExtractionError("the PDF holds more text than the service accepts")
+            pages.append((number, text))
     except PyPdfError as e:
         raise ExtractionError(f"not a readable PDF: {e}") from e
     if not any(text.strip() for _, text in pages):
