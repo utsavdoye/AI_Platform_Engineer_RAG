@@ -2,6 +2,7 @@
 The OpenSearch half is skipped when none is running (`docker compose up -d opensearch`)."""
 
 import pytest
+from opensearchpy import OpenSearch
 
 from app.search.store import ChunkStore, StoreError
 from tests.fakes import FakeStore
@@ -11,26 +12,11 @@ EAST, NORTH, WEST = [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [-1.0, 0.0, 0.0,
 NORTH_EAST = [0.6, 0.8, 0.0, 0.0]  # cosine 0.6 with EAST
 
 
-def real_store(prefix: str) -> ChunkStore:
-    store = ChunkStore(prefix=prefix)
-    if not store.ping():
-        pytest.skip("OpenSearch is not running")
-    return store
-
-
-def drop(store: ChunkStore) -> None:
-    store.client.indices.delete(index=f"{store.chunks},{store.documents}", ignore_unavailable=True)
-
-
 @pytest.fixture(params=["fake", "opensearch"])
 def store(request):
     if request.param == "fake":
-        yield FakeStore()
-        return
-    real = real_store("test_gdrive")  # its own indices, so real data is never touched
-    real.reset(DIM)
-    yield real
-    drop(real)
+        return FakeStore()
+    return request.getfixturevalue("opensearch_store")
 
 
 def chunk(doc_id, index, vector, text="Refunds are paid within 14 days.", name="Refund Policy.pdf"):
@@ -133,9 +119,15 @@ def test_vectors_of_another_length_are_refused_with_a_clear_message(store):
         store.ensure_indices(DIM + 1)
 
 
-def test_before_the_first_sync_a_search_finds_nothing_instead_of_failing():
-    store = real_store("test_never_created")
-    drop(store)
+def test_before_the_first_sync_a_search_finds_nothing_instead_of_failing(opensearch_store):
+    assert opensearch_store.search(EAST, k=5) == []
+    assert opensearch_store.list_documents() == []
 
-    assert store.search(EAST, k=5) == []
-    assert store.list_documents() == []
+
+def test_an_unreachable_opensearch_is_reported_in_plain_words():
+    nothing_listens_here = OpenSearch(hosts=["http://127.0.0.1:9"], max_retries=0, timeout=2)
+    store = ChunkStore(client=nothing_listens_here)
+
+    assert store.ping() is False
+    with pytest.raises(StoreError, match="not reachable"):
+        store.search(EAST, k=5)

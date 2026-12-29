@@ -7,15 +7,34 @@ Two indices (an index is OpenSearch's word for a table):
 - `gdrive_documents` has one entry per Drive file. A sync reads it to know what is already indexed.
 """
 
+import functools
 from dataclasses import dataclass
 
 from opensearchpy import OpenSearch, helpers
+from opensearchpy.exceptions import ConnectionError as Unreachable
 from opensearchpy.exceptions import OpenSearchException
 
 from app import config as C
 
-# Every failure of the store. Callers catch this, so they never import the OpenSearch library.
-StoreError = OpenSearchException
+
+class StoreError(Exception):
+    """OpenSearch failed. The message says what to check and is safe to show to an API caller."""
+
+
+def _guarded(method):
+    """Turn the OpenSearch library's errors into StoreError, so callers never import that library."""
+
+    @functools.wraps(method)
+    def wrapper(*args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        except Unreachable as e:
+            raise StoreError("OpenSearch is not reachable. Is it running?") from e
+        except OpenSearchException as e:
+            # the full error stays attached as the cause and ends up in the server log
+            raise StoreError(f"OpenSearch refused the request ({type(e).__name__})") from e
+
+    return wrapper
 
 
 @dataclass(frozen=True)
@@ -81,8 +100,9 @@ class ChunkStore:
         self.documents = f"{prefix}_documents"
 
     def ping(self) -> bool:
-        return self.client.ping()
+        return self.client.ping(request_timeout=2)  # a health check should answer quickly
 
+    @_guarded
     def ensure_indices(self, dim: int) -> None:
         """Create the two indices if they are missing. `dim` is how many numbers one vector has."""
         indices = self.client.indices
@@ -99,11 +119,13 @@ class ChunkStore:
         if not indices.exists(index=self.documents):
             indices.create(index=self.documents, body=_DOCUMENT_INDEX)
 
+    @_guarded
     def reset(self, dim: int) -> None:
         """Throw everything away and start with empty indices. A full sync does this."""
         self.client.indices.delete(index=f"{self.chunks},{self.documents}", ignore_unavailable=True)
         self.ensure_indices(dim)
 
+    @_guarded
     def replace_document(self, doc: dict, chunks: list[dict]) -> None:
         """Store one document and its chunks, replacing whatever was stored for it before."""
         doc_id = doc["doc_id"]
@@ -118,6 +140,7 @@ class ChunkStore:
         # the record is written last: if anything above fails, the next sync tries this file again
         self.client.index(index=self.documents, id=doc_id, body=doc, refresh=True)
 
+    @_guarded
     def delete_document(self, doc_id: str) -> None:
         self._delete_chunks(doc_id)
         self.client.delete(index=self.documents, id=doc_id, refresh=True, ignore=404)
@@ -128,6 +151,7 @@ class ChunkStore:
         }
         self.client.delete_by_query(index=self.chunks, body={"query": query}, refresh=True)
 
+    @_guarded
     def list_documents(self) -> list[dict]:
         """Every indexed document, sorted by file name. Empty before the first sync."""
         found = helpers.scan(self.client, index=self.documents, ignore_unavailable=True)
@@ -137,6 +161,7 @@ class ChunkStore:
         """doc_id -> fingerprint. A sync compares these to see which files changed."""
         return {d["doc_id"]: d["fingerprint"] for d in self.list_documents()}
 
+    @_guarded
     def search(self, vector: list[float], k: int) -> list[Hit]:
         """The `k` chunks closest in meaning to `vector`, best first."""
         body = {
