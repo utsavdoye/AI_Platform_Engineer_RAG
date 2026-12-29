@@ -2,7 +2,8 @@
 
 import httpx
 
-from app.connectors.gdrive import GOOGLE_DOC, DriveClient
+from app.connectors.gdrive import DriveClient
+from app.filetypes import GOOGLE_DOC
 
 
 def drive_json(file_id, name, mime, modified="2026-01-01T00:00:00.000Z", **extra):
@@ -40,3 +41,56 @@ class FakeDrive:
 
     def client(self) -> DriveClient:
         return DriveClient(transport=httpx.MockTransport(self.handler))
+
+
+def make_pdf(pages: list[str]) -> bytes:
+    """A tiny but valid PDF with one block of text per page. Lines are split on newlines."""
+
+    def esc(s: str) -> str:
+        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(len(pages)))
+    objs = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for i, text in enumerate(pages):
+        stream = (
+            "BT /F1 12 Tf 14 TL 72 720 Td " + " T* ".join(f"({esc(x)}) Tj" for x in text.split("\n")) + " ET"
+        )
+        objs.append(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>"
+        )
+        objs.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += f"{number} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
+def make_docx(paragraphs: list[tuple[str | None, str]], extra_xml: str = "") -> bytes:
+    """A minimal .docx: (style, text) pairs, where style is None, 'Heading1', 'Title' or 'list'."""
+    import io
+    import zipfile
+
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    body = ""
+    for style, text in paragraphs:
+        props = ""
+        if style == "list":
+            props = '<w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>'
+        elif style:
+            props = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>'
+        body += f"<w:p>{props}<w:r><w:t>{text}</w:t></w:r></w:p>"
+    xml = f'<?xml version="1.0"?>{extra_xml}<w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>'
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        z.writestr("word/document.xml", xml)
+    return buffer.getvalue()

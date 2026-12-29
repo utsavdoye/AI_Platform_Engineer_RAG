@@ -8,3 +8,5 @@ httpx==0.29.0
 google-auth==2.63.7
 # google-auth uses it to fetch that token
 requests==2.34.2
+# reads text out of PDF files (BSD licence, pure Python)
+pypdf==7.4.2

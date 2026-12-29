@@ -1,0 +1,94 @@
+"""Step 1 of processing: file bytes in, text out. One small reader per file type."""
+
+import io
+import zipfile
+from xml.etree import ElementTree
+
+from app.filetypes import DOCX, GOOGLE_DOC, MARKDOWN, MARKDOWN_OLD, PDF, TEXT
+
+Page = tuple[int | None, str]  # (page number, text). Only PDFs have page numbers.
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"  # Word's XML namespace
+_MAX_DOCX_XML = 50 * 1024 * 1024  # refuse a .docx whose text part unzips to more than this
+
+
+class ExtractionError(Exception):
+    """The file could not be turned into text. The message goes into the sync report."""
+
+
+def extract(data: bytes, mime_type: str) -> list[Page]:
+    if mime_type == PDF:
+        return _pdf(data)
+    if mime_type == DOCX:
+        return [(None, _docx(data))]
+    if mime_type in (GOOGLE_DOC, TEXT, MARKDOWN, MARKDOWN_OLD):
+        # a Google Doc arrives already exported as Markdown, so it is plain text by now
+        return [(None, _text(data))]
+    raise ExtractionError(f"unsupported file type: {mime_type}")
+
+
+def _text(data: bytes) -> str:
+    try:
+        return data.decode("utf-8-sig")  # "-sig" also drops the invisible mark some editors add
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")  # older Windows text files
+
+
+def _pdf(data: bytes) -> list[Page]:
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise ExtractionError("the PDF is password-protected")
+        pages = [(number, page.extract_text() or "") for number, page in enumerate(reader.pages, start=1)]
+    except PyPdfError as e:
+        raise ExtractionError(f"not a readable PDF: {e}") from e
+    if not any(text.strip() for _, text in pages):
+        raise ExtractionError("the PDF has no text layer (probably a scan); OCR is not supported")
+    return pages
+
+
+def _docx(data: bytes) -> str:
+    """A .docx is a zip file. The text is in word/document.xml as paragraphs (w:p) of runs (w:t)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            info = z.getinfo("word/document.xml")
+            if info.file_size > _MAX_DOCX_XML:
+                raise ExtractionError("the .docx is too large when unzipped")
+            xml = z.read(info)
+    except (zipfile.BadZipFile, KeyError) as e:
+        raise ExtractionError("not a readable .docx file") from e
+    if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
+        # Word never writes a DTD. One here means a crafted file built to exhaust memory.
+        raise ExtractionError("the .docx contains a DTD and was refused")
+    try:
+        root = ElementTree.fromstring(xml)  # noqa: S314 - DTDs are refused just above
+    except ElementTree.ParseError as e:
+        raise ExtractionError("not a readable .docx file") from e
+
+    paragraphs = []
+    for p in root.iter(f"{_W}p"):
+        parts = []
+        for node in p.iter():
+            if node.tag == f"{_W}t":
+                parts.append(node.text or "")
+            elif node.tag == f"{_W}tab":
+                parts.append(" ")
+            elif node.tag == f"{_W}br":
+                parts.append("\n")
+        text = "".join(parts).strip()
+        if not text:
+            continue
+        # Mark headings and list items the Markdown way, so every file type looks alike downstream
+        style = p.find(f"{_W}pPr/{_W}pStyle")
+        name = style.get(f"{_W}val", "") if style is not None else ""
+        if name == "Title":
+            text = "# " + text
+        elif name.startswith("Heading") and name[-1].isdigit():
+            text = "#" * int(name[-1]) + " " + text
+        elif p.find(f"{_W}pPr/{_W}numPr") is not None:
+            text = "- " + text
+        paragraphs.append(text)
+    return "\n\n".join(paragraphs)
