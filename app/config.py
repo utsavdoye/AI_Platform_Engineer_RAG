@@ -19,3 +19,12 @@ MAX_FILE_MB = int(os.getenv("MAX_FILE_MB", "25"))  # larger files are reported, 
 CHUNK_MAX_WORDS = int(os.getenv("CHUNK_MAX_WORDS", "220"))
 CHUNK_OVERLAP_WORDS = int(os.getenv("CHUNK_OVERLAP_WORDS", "40"))  # sentences repeated between neighbours
 CHUNK_MIN_WORDS = int(os.getenv("CHUNK_MIN_WORDS", "30"))  # a heading only splits a chunk this long
+
+# --- Embeddings ---
+EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")  # 384 numbers per vector, runs on CPU
+EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "32"))
+# This model was trained with a short instruction in front of questions (not in front of documents)
+EMBED_QUERY_PREFIX = os.getenv(
+    "EMBED_QUERY_PREFIX", "Represent this sentence for searching relevant passages: "
+)
+FAKE_MODELS = os.getenv("FAKE_MODELS", "0") == "1"  # offline stand-ins for the models, for tests only

@@ -8,7 +8,7 @@ An item is marked done once its checks have passed.
 | FR-01 Google Drive connector | Done (real Drive run pending) | 13 tests in `tests/test_gdrive.py` against a fake Drive at the HTTP level |
 | FR-02 Text extraction and cleaning | Done | 16 tests in `tests/test_extract.py` and `tests/test_clean.py`, with real PDF and .docx bytes built in the tests |
 | FR-03 Chunking with metadata | Done | 18 tests in `tests/test_chunker.py`; the metadata fields are attached and tested with the sync pipeline (FR-06) |
-| FR-04 Embeddings | Not started | |
+| FR-04 Embeddings | Done | 6 offline tests in `tests/test_embedder.py`, plus one with the real model (`RUN_SLOW=1`): 384 dimensions, a refund question lands next to the refund text |
 | FR-05 Vector storage and search | Not started | |
 | FR-06 Sync pipeline | Not started | |
 | FR-07 Grounded answers | Not started | |
