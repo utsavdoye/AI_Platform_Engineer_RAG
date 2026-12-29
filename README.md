@@ -29,7 +29,7 @@ Then open http://127.0.0.1:8000/health. The API docs page is at http://127.0.0.1
 | `POST /sync-drive` | Starts a sync in the background and answers 202 with a job id. New and changed files are indexed, unchanged ones skipped, deleted ones removed. `{"full": true}` rebuilds everything, `?wait=true` answers with the finished report |
 | `GET /sync-drive/{job_id}` | Shows how a sync is going and its final report |
 | `GET /documents` | Lists the indexed documents |
-| `POST /ask` | Answers `{"query": "..."}` from the documents, with the source files |
+| `POST /ask` | Answers `{"query": "..."}` from the documents, with the source files. Optional `filters`: `file_name`, `doc_id`, `file_type`, `modified_after` |
 
 ## Test it
 

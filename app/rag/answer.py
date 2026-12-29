@@ -53,10 +53,10 @@ def cited_files(reply: str, hits: list[Hit]) -> list[str]:
     return list(dict.fromkeys(files))  # drops repeats and keeps the order
 
 
-async def answer(query: str, store: ChunkStore) -> dict:
+async def answer(query: str, store: ChunkStore, filters: dict | None = None) -> dict:
     # embedding and searching block, so they run in a worker thread and the server stays responsive
     vector = await asyncio.to_thread(embedder.embed_query, query)
-    hits = await asyncio.to_thread(store.search, vector, C.TOP_K)
+    hits = await asyncio.to_thread(store.search, vector, C.TOP_K, filters)
     hits = [hit for hit in hits if hit.score >= C.MIN_SCORE]
     if not hits:
         # nothing in the documents is close to the question, so the LLM is not asked to guess

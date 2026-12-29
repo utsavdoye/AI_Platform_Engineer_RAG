@@ -4,6 +4,7 @@ The OpenSearch half is skipped when none is running (`docker compose up -d opens
 import pytest
 from opensearchpy import OpenSearch
 
+from app.filetypes import DOCX
 from app.search.store import ChunkStore, StoreError
 from tests.fakes import FakeStore
 
@@ -19,7 +20,14 @@ def store(request):
     return request.getfixturevalue("opensearch_store")
 
 
-def chunk(doc_id, index, vector, text="Refunds are paid within 14 days.", name="Refund Policy.pdf"):
+def chunk(doc_id, index, vector, text="Refunds are paid within 14 days.", name="Refund Policy.pdf", **more):
+    return {
+        **_chunk(doc_id, index, vector, text, name),
+        **more,
+    }
+
+
+def _chunk(doc_id, index, vector, text, name):
     return {
         "chunk_text": text,
         "embedding": vector,
@@ -117,6 +125,51 @@ def test_vectors_of_another_length_are_refused_with_a_clear_message(store):
 
     with pytest.raises(StoreError, match="vectors of 4 numbers"):
         store.ensure_indices(DIM + 1)
+
+
+@pytest.fixture
+def three_files(store):
+    """A PDF from December, a Word file from June and a Markdown file from January, all near EAST."""
+    store.ensure_indices(DIM)
+    files = [
+        ("a", "Refund Policy.pdf", "application/pdf", "2026-12-01T10:00:00.000Z", EAST),
+        ("b", "leave.docx", DOCX, "2026-06-15T08:30:00.000Z", NORTH_EAST),
+        ("c", "travel.md", "text/x-markdown", "2026-01-05T00:00:00.000Z", NORTH_EAST),
+    ]
+    for doc_id, name, mime, modified, vector in files:
+        store.replace_document(
+            record(doc_id, name=name),
+            [chunk(doc_id, 0, vector, name=name, mime_type=mime, modified_time=modified)],
+        )
+    return store
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        (None, ["a", "b", "c"]),
+        ({"file_name": "refund policy.PDF"}, ["a"]),  # any letter case
+        ({"doc_id": "b"}, ["b"]),
+        ({"file_type": "pdf"}, ["a"]),
+        ({"file_type": "md"}, ["c"]),  # both Markdown labels count as "md"
+        ({"modified_after": "2026-06-01"}, ["a", "b"]),
+        ({"modified_after": "2026-06-15T08:30:00Z"}, ["a"]),  # "after" leaves out the same instant
+        ({"file_type": "docx", "modified_after": "2026-01-01"}, ["b"]),
+        ({"file_type": "pdf", "doc_id": "b"}, []),  # every filter has to match
+        ({"file_name": "nothing.txt"}, []),
+    ],
+)
+def test_filters_narrow_the_search_to_matching_documents(three_files, filters, expected):
+    hits = three_files.search(EAST, k=10, filters=filters)
+
+    assert sorted(h.chunk["doc_id"] for h in hits) == expected
+
+
+def test_k_is_filled_from_the_matching_chunks_only(three_files):
+    # the nearest chunk overall is the PDF; with a filter the single slot must go to a Word chunk
+    [hit] = three_files.search(EAST, k=1, filters={"file_type": "docx"})
+
+    assert hit.chunk["doc_id"] == "b"
 
 
 def test_before_the_first_sync_a_search_finds_nothing_instead_of_failing(opensearch_store):

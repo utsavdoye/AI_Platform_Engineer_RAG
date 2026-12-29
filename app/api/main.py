@@ -106,5 +106,10 @@ def documents(store: Store) -> list[DocumentInfo]:
 
 @app.post("/ask")
 async def ask(body: AskRequest, store: Store) -> AskResponse:
-    """Answer a question from the indexed documents, and say which files the answer came from."""
-    return await answer(body.query, store)
+    """Answer a question from the indexed documents, and say which files the answer came from.
+
+    `filters` can limit the search by `file_name`, `doc_id`, `file_type` or `modified_after`.
+    """
+    # mode="json" turns the date into text; exclude_none leaves out the filters that were not sent
+    filters = body.filters.model_dump(mode="json", exclude_none=True) if body.filters else None
+    return await answer(body.query, store, filters or None)

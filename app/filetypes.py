@@ -18,3 +18,12 @@ EXTENSIONS = {
     MARKDOWN_OLD: ".md",
 }
 SUPPORTED = set(EXTENSIONS)
+
+# the short names a caller may filter by (`"filters": {"file_type": "pdf"}`)
+FILE_TYPES = {
+    "pdf": [PDF],
+    "gdoc": [GOOGLE_DOC],
+    "docx": [DOCX],
+    "txt": [TEXT],
+    "md": [MARKDOWN, MARKDOWN_OLD],
+}

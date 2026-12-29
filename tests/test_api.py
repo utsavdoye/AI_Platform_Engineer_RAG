@@ -208,3 +208,49 @@ def test_a_second_sync_while_one_is_running_gets_409(api, held):
 
 def test_an_unknown_job_id_is_404(api):
     assert api.get("/sync-drive/nope").status_code == 404
+
+
+# --- FR-10: filters ---
+
+
+@pytest.fixture
+def two_files(api, drive, monkeypatch):
+    monkeypatch.setattr(C, "MIN_SCORE", 0.0)
+    drive.add(
+        "t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.", modified="2026-03-01T00:00:00.000Z"
+    )
+    drive.add(
+        "m1", "leave.md", "text/markdown", b"Paid leave is 24 days.", modified="2026-09-01T00:00:00.000Z"
+    )
+    api.post("/sync-drive?wait=true")
+    return api
+
+
+@pytest.mark.parametrize(
+    ("filters", "files"),
+    [
+        ({"file_name": "LEAVE.md"}, {"leave.md"}),
+        ({"doc_id": "t1"}, {"refunds.txt"}),
+        ({"file_type": "md"}, {"leave.md"}),
+        ({"modified_after": "2026-06-01"}, {"leave.md"}),
+        ({}, {"leave.md", "refunds.txt"}),
+    ],
+)
+def test_ask_reads_only_the_documents_that_match_the_filters(two_files, filters, files):
+    body = two_files.post("/ask", json={"query": "How many days?", "filters": filters}).json()
+
+    assert {e["file_name"] for e in body["excerpts"]} == files
+
+
+def test_ask_with_filters_that_match_nothing_says_not_found(two_files):
+    body = two_files.post("/ask", json={"query": "How many days?", "filters": {"file_type": "pdf"}}).json()
+
+    assert (body["answer"], body["sources"]) == ("I could not find this in the documents.", [])
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [{"author": "me"}, {"file_type": "exe"}, {"modified_after": "last week"}, {"file_name": ""}, "pdf"],
+)
+def test_ask_refuses_unknown_or_malformed_filters_with_422(two_files, filters):
+    assert two_files.post("/ask", json={"query": "How many days?", "filters": filters}).status_code == 422

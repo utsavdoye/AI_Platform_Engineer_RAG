@@ -1,6 +1,7 @@
 """The shapes of the JSON bodies the API sends and receives."""
 
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
@@ -14,10 +15,25 @@ class SyncRequest(BaseModel):
     full: bool = False  # true: forget what is indexed and rebuild everything
 
 
+Name = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+
+
+class Filters(BaseModel):
+    """Narrow a question to some of the documents. Every filter given has to match."""
+
+    model_config = ConfigDict(extra="forbid")  # an unknown filter is an error, not silently ignored
+
+    file_name: Name | None = None  # the exact file name, in any letter case
+    doc_id: Name | None = None  # the Drive file id, as listed by GET /documents
+    file_type: Literal["pdf", "gdoc", "docx", "txt", "md"] | None = None
+    modified_after: datetime | None = None  # a date ("2026-06-01") or a full ISO time
+
+
 class AskRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")  # a misspelt field is an error, not silently ignored
+    model_config = ConfigDict(extra="forbid")
 
     query: Question
+    filters: Filters | None = None
 
 
 class Excerpt(BaseModel):

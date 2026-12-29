@@ -15,6 +15,7 @@ from opensearchpy.exceptions import ConnectionError as Unreachable
 from opensearchpy.exceptions import OpenSearchException
 
 from app import config as C
+from app.filetypes import FILE_TYPES
 
 
 class StoreError(Exception):
@@ -93,6 +94,20 @@ _DOCUMENT_INDEX = {
 }
 
 
+def _filter_clauses(filters: dict) -> list[dict]:
+    """The caller's filters in OpenSearch's query language. Every clause has to match."""
+    clauses = []
+    if "file_name" in filters:
+        clauses.append({"term": {"file_name": filters["file_name"]}})
+    if "doc_id" in filters:
+        clauses.append({"term": {"doc_id": filters["doc_id"]}})
+    if "file_type" in filters:
+        clauses.append({"terms": {"mime_type": FILE_TYPES[filters["file_type"]]}})
+    if "modified_after" in filters:
+        clauses.append({"range": {"modified_time": {"gt": filters["modified_after"]}}})
+    return clauses
+
+
 class ChunkStore:
     def __init__(self, client: OpenSearch | None = None, prefix: str = "gdrive"):
         self.client = client or OpenSearch(hosts=[C.OPENSEARCH_URL], timeout=30)
@@ -162,13 +177,18 @@ class ChunkStore:
         return {d["doc_id"]: d["fingerprint"] for d in self.list_documents()}
 
     @_guarded
-    def search(self, vector: list[float], k: int) -> list[Hit]:
-        """The `k` chunks closest in meaning to `vector`, best first."""
-        body = {
-            "size": k,
-            "_source": {"excludes": ["embedding"]},
-            "query": {"knn": {"embedding": {"vector": vector, "k": k}}},
-        }
+    def search(self, vector: list[float], k: int, filters: dict | None = None) -> list[Hit]:
+        """The `k` chunks closest in meaning to `vector`, best first.
+
+        `filters` narrows the search to some documents: `file_name`, `doc_id`, `file_type` (a key of
+        FILE_TYPES) and `modified_after` (an ISO date or time).
+        """
+        knn = {"vector": vector, "k": k}
+        if filters:
+            # the filter sits inside the k-NN clause, so OpenSearch looks for the k nearest among
+            # the matching chunks, instead of finding k first and then throwing most of them away
+            knn["filter"] = {"bool": {"filter": _filter_clauses(filters)}}
+        body = {"size": k, "_source": {"excludes": ["embedding"]}, "query": {"knn": {"embedding": knn}}}
         found = self.client.search(index=self.chunks, body=body, ignore_unavailable=True)
         # OpenSearch reports (1 + cosine) / 2 so a score is never negative. Turn it back into cosine.
         return [Hit(2 * hit["_score"] - 1, hit["_source"]) for hit in found["hits"]["hits"]]

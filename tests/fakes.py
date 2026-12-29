@@ -1,9 +1,11 @@
 """Stand-ins for the outside world, so the tests need no Google account and no OpenSearch."""
 
+from datetime import UTC, datetime
+
 import httpx
 
 from app.connectors.gdrive import DriveClient
-from app.filetypes import GOOGLE_DOC
+from app.filetypes import FILE_TYPES, GOOGLE_DOC
 from app.search.store import Hit, StoreError
 
 
@@ -78,12 +80,31 @@ class FakeStore:
     def document_states(self) -> dict[str, str]:
         return {d["doc_id"]: d["fingerprint"] for d in self.docs.values()}
 
-    def search(self, vector: list[float], k: int) -> list[Hit]:
+    def search(self, vector: list[float], k: int, filters: dict | None = None) -> list[Hit]:
         hits = []
         for chunk in (c for chunks in self.chunks.values() for c in chunks):
+            if not _matches(chunk, filters or {}):
+                continue
             cosine = sum(a * b for a, b in zip(vector, chunk["embedding"], strict=True))
             hits.append(Hit(cosine, {key: v for key, v in chunk.items() if key != "embedding"}))
         return sorted(hits, key=lambda h: -h.score)[:k]
+
+
+def _utc(moment: str) -> datetime:
+    parsed = datetime.fromisoformat(moment)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def _matches(chunk: dict, filters: dict) -> bool:
+    """The same four filters ChunkStore turns into an OpenSearch query."""
+    if "file_name" in filters and chunk["file_name"].lower() != filters["file_name"].lower():
+        return False
+    if "doc_id" in filters and chunk["doc_id"] != filters["doc_id"]:
+        return False
+    if "file_type" in filters and chunk["mime_type"] not in FILE_TYPES[filters["file_type"]]:
+        return False
+    after = filters.get("modified_after")
+    return not after or _utc(chunk["modified_time"]) > _utc(after)
 
 
 def make_pdf(pages: list[str]) -> bytes:
