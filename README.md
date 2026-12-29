@@ -206,6 +206,16 @@ docs/                  requirements, architecture, decisions, sample queries
 document.md            the whole project explained in plain language
 ```
 
+## Before putting it on a server
+
+The defaults are meant for one machine. Before other people can reach the API:
+
+- Set `API_KEY` to a long random value and `ALLOWED_HOSTS` to the server's own name.
+- Put a reverse proxy with HTTPS in front of it (Caddy, nginx, or the hosting platform's own). The
+  API speaks plain HTTP, so without one the key and the answers cross the network readable.
+- Give OpenSearch a login: switch its security plugin back on or use a managed cluster, put the login
+  in `OPENSEARCH_URL`, and do not publish port 9200.
+
 ## Known limits
 
 - Scanned PDFs are reported as failed: there is no OCR. Sheets, slides and images are ignored.
@@ -214,7 +224,10 @@ document.md            the whole project explained in plain language
 - The embedding model is English-only.
 - The job list and the answer cache live in the memory of one API process.
 - The bundled OpenSearch runs without logins and listens on this machine only. It is a development
-  setup, not a production one.
+  setup, not a production one: any program on the machine can read and change the index.
+- The people who can add files to the Drive folder are trusted. Size, page and text limits stop a
+  crafted file from exhausting memory, but there is no time limit per file, so a PDF built to be slow
+  can keep one sync busy for a long time.
 - `/docs` stays open when an API key is set. It shows the shape of the API, not its data.
 
 ## Docs

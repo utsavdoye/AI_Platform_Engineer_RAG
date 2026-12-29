@@ -92,12 +92,16 @@ deleted and failed, and a list of per-file errors.
 | What fails | What happens |
 |---|---|
 | Credentials file missing | `POST /sync-drive` answers 503 with the reason, before any job starts |
+| `GDRIVE_FOLDER_ID` not set | The job fails and names the setting. Nothing is listed or downloaded |
 | Folder not shared with the service account | The job fails with Drive's 404 or 403 explained |
 | Drive rate limit or a 5xx | Retried with exponential backoff, then reported |
+| Drive cannot be read during a full sync | The job fails and the index is left as it was |
 | One file is corrupt, scanned or too large | That file is listed under `errors`, the rest are indexed |
 | OpenSearch is down | `/health` reports it, sync and ask answer 503 |
 | LLM is down or slow | `/ask` answers 502. Nothing is cached |
 | The question is not covered by the documents | A fixed "not found" reply, no sources |
+| A request body over 64 KB, or sent in chunks | 413, before the body is read |
+| A request addressed to a host name not in `ALLOWED_HOSTS` | 400 |
 | The API restarts during a sync | The job record is lost. The next sync continues from the stored fingerprints |
 
 ## Risks
@@ -110,3 +114,7 @@ deleted and failed, and a list of per-file errors.
 - **In-memory cache and job list.** Fine for one process, wrong for several. See DECISIONS.md.
 - **Prompt injection through documents.** The prompt tells the model that excerpts are data, which
   lowers the risk but cannot remove it.
+- **Files are parsed inside the API process.** A crafted file is held back by size, page and text
+  limits, not by a time limit. Parsing in a separate process that can be stopped would close this.
+- **The bundled OpenSearch has no login.** It is reachable from this machine only, which is right for
+  development and wrong for a server.

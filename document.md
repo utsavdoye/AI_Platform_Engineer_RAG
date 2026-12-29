@@ -510,9 +510,20 @@ None of these showed up in unit tests. They showed up when real documents went t
 - **Secrets stay out of Git.** The key file (`credentials/`) and `.env` are in `.gitignore`.
 - **Optional API key**, compared in a way that takes the same time whether the guess is nearly right or
   completely wrong, so timing cannot be used to guess it.
+- **Only one folder is read.** A sync without `GDRIVE_FOLDER_ID` is refused. Without that rule the
+  service would read every file anyone had shared with the service account, and anybody who knows the
+  account's address can share a file with it.
 - **Every input is checked.** Question length is limited, unknown fields are refused, file ids must
-  look like file ids before they are used in a request or a file path.
-- **Size limits.** 25 MB per file. A crafted Word file that would unzip to something huge is refused.
+  look like file ids before they are used in a request, and an id read back from the index is never
+  turned into a file path.
+- **Size limits everywhere.** 25 MB per file. At most 5,000 pages and 20 million characters from one
+  PDF. A Word file is a zip, and a zip can claim to be small and unpack into gigabytes, so the reader
+  counts the bytes as it unpacks and stops at 50 MB. A request body over 64 KB is refused before it
+  is read.
+- **It only answers to its own name.** A web page can point its own domain at `127.0.0.1` and then
+  talk to a service on your machine from your browser (this trick is called DNS rebinding). Such a
+  request still carries the page's domain in its `Host` header, so the API refuses every request that
+  is not addressed to a name in `ALLOWED_HOSTS` (by default `localhost` and `127.0.0.1`).
 - **Errors do not leak.** A caller sees "OpenSearch is not reachable". The details go to the server
   log only.
 - **Runs as a normal user in Docker**, not as root.
@@ -532,7 +543,12 @@ None of these showed up in unit tests. They showed up when real documents went t
 - The cache and the job list live in the memory of one process. Running several copies of the API
   would need Redis for both.
 - The bundled OpenSearch has its login switched off and only listens on the local machine. That is a
-  development setup.
+  development setup: any program on that machine can read and change the index.
+- The API speaks plain HTTP. On a server it needs a proxy with HTTPS in front, or the key and the
+  answers can be read on the way.
+- People who can add files to the Drive folder are trusted. The limits above stop a crafted file from
+  eating the memory, but there is no time limit per file: a PDF built to be slow can keep one sync
+  busy for a long time. The real fix is to read files in a separate process that can be stopped.
 - Tables and multi-column PDFs come out as plain text and can read oddly.
 
 ## 13. Questions you should be able to answer
