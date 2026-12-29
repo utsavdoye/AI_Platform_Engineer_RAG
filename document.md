@@ -470,7 +470,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**216 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**217 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it

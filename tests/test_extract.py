@@ -1,5 +1,6 @@
 """FR-02: turning file bytes into text."""
 
+import io
 import tracemalloc
 import zipfile
 
@@ -116,6 +117,19 @@ def test_docx_made_of_too_many_elements_is_refused(monkeypatch):
     monkeypatch.setattr(extract_module, "_MAX_DOCX_TAGS", 10)
     with pytest.raises(ExtractionError, match="more elements"):
         extract(data, DOCX)
+
+
+def test_docx_paragraph_inside_a_paragraph_is_read_once():
+    # A text box is a paragraph inside a paragraph. Each level used to be read again for every
+    # level above it, so a file nested thousands deep cost its size squared in time and memory.
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    depth = 200
+    body = "<w:p><w:r><w:t>box </w:t></w:r>" * depth + "</w:p>" * depth
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as z:
+        z.writestr("word/document.xml", f'<w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>')
+    ((_, text),) = extract(buffer.getvalue(), DOCX)
+    assert text.count("box") == depth
 
 
 def test_docx_with_an_odd_heading_style_name_is_read_as_plain_text():

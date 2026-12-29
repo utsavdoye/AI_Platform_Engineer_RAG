@@ -6,7 +6,7 @@ An item is marked done once its checks have passed.
 |---|---|---|
 | M0 Foundation | Done | `pytest`, `ruff`, and `GET /health` on a running server |
 | FR-01 Google Drive connector | Done (real Drive run pending) | 14 tests in `tests/test_gdrive.py` against a fake Drive at the HTTP level |
-| FR-02 Text extraction and cleaning | Done | 26 tests in `tests/test_extract.py` and `tests/test_clean.py`, with real PDF and .docx bytes built in the tests |
+| FR-02 Text extraction and cleaning | Done | 27 tests in `tests/test_extract.py` and `tests/test_clean.py`, with real PDF and .docx bytes built in the tests |
 | FR-03 Chunking with metadata | Done | 24 tests in `tests/test_chunker.py`; the metadata fields are attached and tested with the sync pipeline (FR-06) |
 | FR-04 Embeddings | Done | 6 offline tests in `tests/test_embedder.py`, plus one with the real model (`RUN_SLOW=1`): 384 dimensions, a refund question lands next to the refund text |
 | FR-05 Vector storage and search | Done | 7 tests in `tests/test_store.py`, each run against OpenSearch 3.10 in Docker and against the in-memory stand-in the other tests use |

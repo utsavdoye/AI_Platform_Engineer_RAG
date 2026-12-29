@@ -64,6 +64,21 @@ def _pdf(data: bytes) -> list[Page]:
     return pages
 
 
+def _outer_paragraphs(root):
+    """Paragraphs that are not inside another paragraph, in document order.
+
+    A text box is a paragraph inside a paragraph. Its text is read with the paragraph around it,
+    so every element is visited once however deep a file nests them.
+    """
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if node.tag == f"{_W}p":
+            yield node
+        else:
+            stack.extend(reversed(node))
+
+
 def _docx(data: bytes) -> str:
     """A .docx is a zip file. The text is in word/document.xml as paragraphs (w:p) of runs (w:t)."""
     try:
@@ -94,7 +109,7 @@ def _docx(data: bytes) -> str:
         raise ExtractionError("not a readable .docx file") from e
 
     paragraphs = []
-    for p in root.iter(f"{_W}p"):
+    for p in _outer_paragraphs(root):
         parts = []
         for node in p.iter():
             if node.tag == f"{_W}t":
