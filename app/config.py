@@ -18,7 +18,9 @@ MAX_FILE_MB = int(os.getenv("MAX_FILE_MB", "25"))  # larger files are reported, 
 # 220 words is about 300 tokens, which fits the embedding model's 512-token input with room to spare
 CHUNK_MAX_WORDS = int(os.getenv("CHUNK_MAX_WORDS", "220"))
 CHUNK_OVERLAP_WORDS = int(os.getenv("CHUNK_OVERLAP_WORDS", "40"))  # sentences repeated between neighbours
-CHUNK_MIN_WORDS = int(os.getenv("CHUNK_MIN_WORDS", "30"))  # a heading only splits a chunk this long
+# A section shorter than this stays with the next one. Kept low so that a one-sentence section
+# ("Bereavement leave: 5 days") is still its own chunk under its own heading.
+CHUNK_MIN_WORDS = int(os.getenv("CHUNK_MIN_WORDS", "12"))
 
 # --- Embeddings ---
 EMBED_MODEL = os.getenv("EMBED_MODEL", "BAAI/bge-small-en-v1.5")  # 384 numbers per vector, runs on CPU
