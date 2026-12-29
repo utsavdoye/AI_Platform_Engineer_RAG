@@ -5,7 +5,7 @@ An item is marked done once its checks have passed.
 | Item | Status | Checked by |
 |---|---|---|
 | M0 Foundation | Done | `pytest`, `ruff`, and `GET /health` on a running server |
-| FR-01 Google Drive connector | Not started | |
+| FR-01 Google Drive connector | Done (real Drive run pending) | 13 tests in `tests/test_gdrive.py` against a fake Drive at the HTTP level |
 | FR-02 Text extraction and cleaning | Not started | |
 | FR-03 Chunking with metadata | Not started | |
 | FR-04 Embeddings | Not started | |

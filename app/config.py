@@ -6,3 +6,10 @@ Other modules read these as `config.NAME` at call time, so a test can change one
 import os
 
 DATA_DIR = os.getenv("DATA_DIR", "data")  # downloaded Drive files are kept here
+
+# --- Google Drive ---
+# Path to the service-account key file (JSON) downloaded from Google Cloud
+GOOGLE_SERVICE_ACCOUNT_FILE = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "credentials/service-account.json")
+# The folder to read. Empty means every file that is shared with the service account
+GDRIVE_FOLDER_ID = os.getenv("GDRIVE_FOLDER_ID", "")
+MAX_FILE_MB = int(os.getenv("MAX_FILE_MB", "25"))  # larger files are reported, not downloaded
