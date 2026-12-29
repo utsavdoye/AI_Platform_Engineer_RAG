@@ -236,6 +236,7 @@ stored locally or in a database, and we do both: the files on disk, the chunks i
 
 - **PDF:** `pypdf` reads the text of each page, and we remember the page number.
 - **Word:** a `.docx` is secretly a zip file with XML inside. We open it and read the paragraphs.
+  A table is read row by row, as `| Intern | 6 | 4 |`, so each number stays next to its column.
   Headings are marked with `#` so they look the same as in Markdown.
 - **Text, Markdown, Google Docs:** already text. We just decode the bytes.
 
@@ -470,7 +471,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**217 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**219 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it

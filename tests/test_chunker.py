@@ -124,3 +124,18 @@ def test_a_huge_line_is_handled_at_once():
     assert is_heading(line) is None
     assert len(chunk_pages([(None, line)])) == 1
     assert time.perf_counter() - started < 2
+
+
+def test_table_rows_stay_on_their_own_lines():
+    # A Google Doc is exported with Markdown tables. Joined into one paragraph like ordinary
+    # lines, the rows run together and the columns can no longer be told apart.
+    table = "| Type | Earned | Sick |\n| :---- | :---- | :---- |\n| Intern | 6 | 4 |\n| HR | 12 | 6 |"
+    text = "Days of leave a year.\n\n" + table
+    (chunk,) = chunk_pages([(None, text)])
+    assert chunk.text.splitlines() == [
+        "Days of leave a year.",
+        "| Type | Earned | Sick |",  # the |----| line under the header is dropped: it has no words
+        "| Intern | 6 | 4 |",
+        "| HR | 12 | 6 |",  # all capitals, but a table row is never a heading
+    ]
+    assert chunk.section == ""

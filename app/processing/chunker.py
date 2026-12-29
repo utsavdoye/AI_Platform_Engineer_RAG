@@ -41,6 +41,7 @@ _MD_HEADING = re.compile(r"^#{1,6}\s+(.+)$")
 _MAX_HEADING_CHARS = 200  # no real heading is longer than this
 _BULLET = re.compile(r"^(?:[-*•–]|\(?[a-z0-9]{1,2}[.)])\s")
 _NUMBERING = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
+_TABLE_RULE = re.compile(r"\|[\s:|-]+")  # the "| --- | --- |" line under a Markdown table's header
 # a sentence ends at . ! or ? followed by a space and a capital letter, digit or opening quote
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[\"'(\[]?[A-Z0-9])")
 
@@ -101,9 +102,16 @@ def _units(pages: list[Page]) -> list[_Unit]:
         paragraph: list[str] = []
         for line in text.split("\n"):
             line = line.strip()
-            heading = is_heading(line) if line else None
+            row = line.startswith("|")  # a Markdown table row, from a Google Doc or a Word table
+            heading = is_heading(line) if line and not row else None
             if not line:
                 close(paragraph, page)
+            elif row:
+                # Each row keeps its own line. Joined like ordinary lines, the rows run together
+                # and the columns can no longer be told apart.
+                close(paragraph, page)
+                if not _TABLE_RULE.fullmatch(line):
+                    units.append(_Unit(line, page, section, new_line=True))
             elif heading:
                 close(paragraph, page)
                 section = heading

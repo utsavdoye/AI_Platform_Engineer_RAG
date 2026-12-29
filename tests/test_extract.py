@@ -119,17 +119,36 @@ def test_docx_made_of_too_many_elements_is_refused(monkeypatch):
         extract(data, DOCX)
 
 
-def test_docx_paragraph_inside_a_paragraph_is_read_once():
-    # A text box is a paragraph inside a paragraph. Each level used to be read again for every
-    # level above it, so a file nested thousands deep cost its size squared in time and memory.
+def docx_with_body(body: str) -> bytes:
+    """A .docx whose body is the given WordprocessingML, for shapes make_docx cannot build."""
     ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-    depth = 200
-    body = "<w:p><w:r><w:t>box </w:t></w:r>" * depth + "</w:p>" * depth
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as z:
         z.writestr("word/document.xml", f'<w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>')
-    ((_, text),) = extract(buffer.getvalue(), DOCX)
+    return buffer.getvalue()
+
+
+def test_docx_paragraph_inside_a_paragraph_is_read_once():
+    # A text box is a paragraph inside a paragraph. Each level used to be read again for every
+    # level above it, so a file nested thousands deep cost its size squared in time and memory.
+    depth = 200
+    body = "<w:p><w:r><w:t>box </w:t></w:r>" * depth + "</w:p>" * depth
+    ((_, text),) = extract(docx_with_body(body), DOCX)
     assert text.count("box") == depth
+
+
+def test_docx_table_is_read_row_by_row():
+    # In the file every cell is a paragraph. Read one after another, "Intern 6 4" no longer says
+    # which number belongs to which column, and the model answers from the wrong one.
+    def p(text):
+        return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+    def row(*cells):
+        return "<w:tr>" + "".join(f"<w:tc>{p(cell)}</w:tc>" for cell in cells) + "</w:tr>"
+
+    table = "<w:tbl>" + row("Type", "Earned", "Sick") + row("Intern", "6", "4") + "</w:tbl>"
+    ((_, text),) = extract(docx_with_body(p("Days of leave") + table + p("After the table.")), DOCX)
+    assert text == "Days of leave\n\n| Type | Earned | Sick |\n| Intern | 6 | 4 |\n\nAfter the table."
 
 
 def test_docx_with_an_odd_heading_style_name_is_read_as_plain_text():

@@ -64,19 +64,32 @@ def _pdf(data: bytes) -> list[Page]:
     return pages
 
 
-def _outer_paragraphs(root):
-    """Paragraphs that are not inside another paragraph, in document order.
+def _blocks(root):
+    """Paragraphs and table rows that are not inside another one, in document order.
 
-    A text box is a paragraph inside a paragraph. Its text is read with the paragraph around it,
-    so every element is visited once however deep a file nests them.
+    A text box is a paragraph inside a paragraph, and a table cell holds paragraphs. Their text is
+    read with the paragraph or row around them, so every element is visited once however deep a
+    file nests them.
     """
     stack = [root]
     while stack:
         node = stack.pop()
-        if node.tag == f"{_W}p":
+        if node.tag in (f"{_W}p", f"{_W}tr"):
             yield node
         else:
             stack.extend(reversed(node))
+
+
+def _docx_text(node) -> str:
+    parts = []
+    for child in node.iter():
+        if child.tag == f"{_W}t":
+            parts.append(child.text or "")
+        elif child.tag in (f"{_W}tab", f"{_W}p"):  # a paragraph inside a cell or a text box starts a new word
+            parts.append(" ")
+        elif child.tag == f"{_W}br":
+            parts.append("\n")
+    return "".join(parts).strip()
 
 
 def _docx(data: bytes) -> str:
@@ -109,16 +122,22 @@ def _docx(data: bytes) -> str:
         raise ExtractionError("not a readable .docx file") from e
 
     paragraphs = []
-    for p in _outer_paragraphs(root):
-        parts = []
-        for node in p.iter():
-            if node.tag == f"{_W}t":
-                parts.append(node.text or "")
-            elif node.tag == f"{_W}tab":
-                parts.append(" ")
-            elif node.tag == f"{_W}br":
-                parts.append("\n")
-        text = "".join(parts).strip()
+    in_table = False
+    for p in _blocks(root):
+        if p.tag == f"{_W}tr":
+            # A row becomes one line of a Markdown table, the form a Google Doc is exported in.
+            # Cell by cell, "Intern 6 4" would lose which number belongs to which column.
+            cells = [_docx_text(cell).replace("\n", " ") for cell in p.findall(f"{_W}tc")]
+            if any(cells):
+                row = "| " + " | ".join(cells) + " |"
+                if in_table:
+                    paragraphs[-1] += "\n" + row  # the rows of one table stay together
+                else:
+                    paragraphs.append(row)
+                in_table = True
+            continue
+        in_table = False
+        text = _docx_text(p)
         if not text:
             continue
         # Mark headings and list items the Markdown way, so every file type looks alike downstream
