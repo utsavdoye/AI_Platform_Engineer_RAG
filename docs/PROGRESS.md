@@ -13,7 +13,7 @@ An item is marked done once its checks have passed.
 | FR-06 Sync pipeline | Done (real Drive run pending) | 10 tests in `tests/test_sync.py` (one writes into a real OpenSearch) and 4 in `tests/test_api.py`, with a fake Drive |
 | FR-07 Grounded answers | Done | 21 tests in `tests/test_answer.py` and `tests/test_llm.py`, 8 for `/ask` in `tests/test_api.py`. Run for real on the sample documents with `llama3.2:3b`: see DECISIONS 16 |
 | FR-08 Incremental sync | Done | 8 tests under "incremental sync" in `tests/test_sync.py` and 1 in `tests/test_api.py`: nothing is downloaded twice, changes and renames replace the old chunks, deletions are removed |
-| FR-09 Async pipeline | Not started | |
+| FR-09 Async pipeline | Done | 3 tests in `tests/test_api.py` (202 and follow the job, 409 while one runs, 404) and 3 in `tests/test_sync.py` (download limit, a bug ends the job) |
 | FR-10 Metadata filtering | Not started | |
 | FR-11 Caching | Not started | |
 | FR-12 API key | Not started | |

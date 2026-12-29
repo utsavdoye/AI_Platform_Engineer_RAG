@@ -126,11 +126,15 @@ async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bo
         job.found = len(files)
         # what the index holds now: doc_id -> fingerprint (modified time, checksum and name)
         known = await asyncio.to_thread(store.document_states)
-        for f in files:
-            if known.get(f.id) == f.fingerprint:
-                job.skipped += 1
-            else:
+        changed = [f for f in files if known.get(f.id) != f.fingerprint]
+        job.skipped = len(files) - len(changed)
+        gate = asyncio.Semaphore(C.SYNC_CONCURRENCY)
+
+        async def one(f: DriveFile) -> None:
+            async with gate:  # at most SYNC_CONCURRENCY files are being worked on at a time
                 await _sync_file(job, drive, store, f)
+
+        await asyncio.gather(*map(one, changed))
         for doc_id in known.keys() - {f.id for f in files}:
             await asyncio.to_thread(store.delete_document, doc_id)
             _remove_saved(doc_id)
@@ -139,5 +143,9 @@ async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bo
     except (DriveError, StoreError) as e:
         # nothing can be done without Drive or without the index, so the whole run stops
         job.status, job.error = "failed", str(e)
+    except Exception:
+        # a bug must not leave the job "running" for ever, which would block every later sync
+        log.exception("Sync %s stopped", job.id)
+        job.status, job.error = "failed", "unexpected error, see the server log"
     job.finished_at = _now()
     return job

@@ -1,16 +1,18 @@
 """The HTTP API. Each endpoint checks its input, calls one function and shapes the output."""
 
+import asyncio
 import logging
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from app import config as C
 from app.api.schemas import AskRequest, AskResponse, DocumentInfo, SyncRequest
 from app.connectors.gdrive import DriveClient, DriveError
-from app.pipeline.sync import SyncJob, run_sync
+from app.pipeline import jobs
+from app.pipeline.sync import SyncJob
 from app.rag.answer import answer
 from app.rag.llm import LLMError
 from app.search.store import ChunkStore, StoreError
@@ -64,14 +66,36 @@ def health(store: Store) -> dict:
     return {"status": "ok", "opensearch": "up" if store.ping() else "down"}
 
 
-@app.post("/sync-drive")
-async def sync_drive(drive: Drive, store: Store, options: SyncRequest | None = None) -> SyncJob:
+@app.post("/sync-drive", status_code=202)
+async def sync_drive(
+    drive: Drive, store: Store, response: Response, options: SyncRequest | None = None, wait: bool = False
+) -> SyncJob:
     """Bring the index in line with the Drive folder: new and changed files are indexed, unchanged
-    ones are skipped, deleted ones are removed. Send `{"full": true}` to rebuild from nothing."""
+    ones are skipped, deleted ones are removed. Send `{"full": true}` to rebuild from nothing.
+
+    Answers 202 straight away with a job id to follow at `GET /sync-drive/{job_id}`.
+    With `?wait=true` it answers 200 with the finished report instead.
+    """
     try:
-        return await run_sync(SyncJob(), drive, store, full=bool(options and options.full))
-    finally:
+        job, task = jobs.start(drive, store, full=bool(options and options.full))
+    except jobs.SyncAlreadyRunning as running:
         await drive.aclose()
+        raise HTTPException(
+            409, f"Sync {running} is still running. Follow it at GET /sync-drive/{running}."
+        ) from running
+    if wait:
+        await asyncio.wait({task})  # unlike `await task`, this never cancels the job if the caller leaves
+        response.status_code = 200
+    return job
+
+
+@app.get("/sync-drive/{job_id}")
+def sync_status(job_id: str) -> SyncJob:
+    """How a sync is going, and its report once it has finished."""
+    job = jobs.get(job_id)
+    if job is None:
+        raise HTTPException(404, "No sync job with this id. Only the most recent jobs are kept.")
+    return job
 
 
 @app.get("/documents")

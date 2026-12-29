@@ -98,9 +98,9 @@ def test_a_file_that_fails_is_reported_and_the_others_still_go_in():
     job = run(drive, store)
 
     assert (job.status, job.found, job.indexed, job.failed) == ("completed", 3, 1, 2)
-    assert [e["file_name"] for e in job.errors] == ["broken.pdf", "blank.txt"]
-    assert job.errors[0]["reason"].startswith("not a readable PDF")
-    assert job.errors[1]["reason"] == "the file has no text"
+    reasons = {e["file_name"]: e["reason"] for e in job.errors}  # files finish in any order
+    assert reasons["blank.txt"] == "the file has no text"
+    assert reasons["broken.pdf"].startswith("not a readable PDF")
     assert list(store.docs) == ["t1"]
 
 
@@ -262,3 +262,39 @@ def test_a_file_that_starts_failing_keeps_its_last_good_version(synced):
 
     assert job.errors == [{"file_name": "refunds.txt", "reason": "the file has no text"}]
     assert [c["chunk_text"] for c in store.chunks["t1"]] == [REFUNDS.decode()]
+
+
+# --- FR-09: several files at a time ---
+
+
+@pytest.mark.parametrize("limit", [1, 3])
+def test_no_more_than_sync_concurrency_files_are_downloaded_at_once(monkeypatch, limit):
+    monkeypatch.setattr(C, "SYNC_CONCURRENCY", limit)
+    drive, state = FakeDrive(), {"now": 0, "peak": 0}
+    for n in range(6):
+        drive.add(f"t{n}", f"file{n}.txt", TEXT, REFUNDS)
+
+    async def handler(request):
+        if request.url.params.get("alt") != "media":
+            return drive.handler(request)
+        state["now"] += 1
+        state["peak"] = max(state["peak"], state["now"])
+        await asyncio.sleep(0.02)
+        state["now"] -= 1
+        return drive.handler(request)
+
+    job = run(DriveClient(transport=httpx.MockTransport(handler)), FakeStore())
+
+    assert job.indexed == 6
+    assert state["peak"] == limit
+
+
+def test_a_bug_in_the_pipeline_ends_the_job_instead_of_leaving_it_running(monkeypatch):
+    class BrokenStore(FakeStore):
+        def document_states(self):
+            raise RuntimeError("a bug nobody planned for")
+
+    job = run(FakeDrive(), BrokenStore())
+
+    assert (job.status, job.error) == ("failed", "unexpected error, see the server log")
+    assert job.finished_at is not None

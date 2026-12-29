@@ -1,9 +1,15 @@
 """The HTTP endpoints, with Drive and OpenSearch swapped for stand-ins."""
 
+import asyncio
+import threading
+import time
+
+import httpx
 import pytest
 
 from app import config as C
 from app.api.main import app, get_drive, get_store
+from app.connectors.gdrive import DriveClient
 from app.filetypes import TEXT
 from app.rag import llm
 from app.rag.llm import LLMError
@@ -34,7 +40,7 @@ def test_sync_drive_indexes_the_folder_and_reports_the_counts(api, drive):
     drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
     drive.add("t0", "blank.txt", TEXT, b"")
 
-    response = api.post("/sync-drive")
+    response = api.post("/sync-drive?wait=true")
 
     assert response.status_code == 200
     report = response.json()
@@ -51,7 +57,7 @@ def test_sync_drive_indexes_the_folder_and_reports_the_counts(api, drive):
 
 def test_documents_lists_what_is_indexed(api, drive):
     drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
-    api.post("/sync-drive")
+    api.post("/sync-drive?wait=true")
 
     [doc] = api.get("/documents").json()
 
@@ -94,7 +100,7 @@ def indexed(api, drive, monkeypatch):
     """The API with one small document already synced."""
     monkeypatch.setattr(C, "MIN_SCORE", 0.0)  # the offline embedder's scores mean nothing
     drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
-    api.post("/sync-drive")
+    api.post("/sync-drive?wait=true")
     return api
 
 
@@ -135,11 +141,70 @@ def test_ask_answers_502_when_the_llm_fails(indexed, monkeypatch):
 
 def test_sync_drive_skips_unchanged_files_unless_a_full_sync_is_asked_for(api, drive):
     drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
-    api.post("/sync-drive")
+    api.post("/sync-drive?wait=true")
 
-    again = api.post("/sync-drive").json()
-    full = api.post("/sync-drive", json={"full": True}).json()
+    again = api.post("/sync-drive?wait=true").json()
+    full = api.post("/sync-drive?wait=true", json={"full": True}).json()
 
     assert (again["skipped"], again["indexed"]) == (1, 0)
     assert (full["skipped"], full["indexed"]) == (0, 1)
-    assert api.post("/sync-drive", json={"fulll": True}).status_code == 422
+    assert api.post("/sync-drive?wait=true", json={"fulll": True}).status_code == 422
+
+
+# --- FR-09: the sync runs in the background ---
+
+
+@pytest.fixture
+def held(api, drive):
+    """Downloads wait until `held.set()` is called, so a sync can be caught while it is running."""
+    release = threading.Event()
+
+    async def handler(request):
+        if request.url.params.get("alt") == "media":
+            while not release.is_set():
+                await asyncio.sleep(0.01)
+        return drive.handler(request)
+
+    app.dependency_overrides[get_drive] = lambda: DriveClient(transport=httpx.MockTransport(handler))
+    drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
+    yield release
+    release.set()  # never leave a job hanging if a test fails half way
+
+
+def wait_until_finished(api, job_id) -> dict:
+    for _ in range(200):
+        job = api.get(f"/sync-drive/{job_id}").json()
+        if job["status"] != "running":
+            return job
+        time.sleep(0.01)
+    raise AssertionError("the sync never finished")
+
+
+def test_sync_drive_answers_202_at_once_and_the_job_can_be_followed(api, held):
+    response = api.post("/sync-drive")
+
+    assert response.status_code == 202
+    job = response.json()
+    assert job["status"] == "running" and job["finished_at"] is None
+    assert api.get(f"/sync-drive/{job['id']}").json()["status"] == "running"
+    assert api.get("/health").status_code == 200  # the API keeps answering during a sync
+
+    held.set()
+    report = wait_until_finished(api, job["id"])
+    assert (report["status"], report["found"], report["indexed"]) == ("completed", 1, 1)
+
+
+def test_a_second_sync_while_one_is_running_gets_409(api, held):
+    first = api.post("/sync-drive").json()
+
+    second = api.post("/sync-drive")
+
+    assert second.status_code == 409
+    assert first["id"] in second.json()["detail"]
+    held.set()
+    wait_until_finished(api, first["id"])
+    assert api.post("/sync-drive?wait=true").status_code == 200  # and afterwards a new one may start
+
+
+def test_an_unknown_job_id_is_404(api):
+    assert api.get("/sync-drive/nope").status_code == 404
