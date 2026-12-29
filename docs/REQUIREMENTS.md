@@ -117,6 +117,14 @@ deployment needs. Could = bonus.
 
 1. `docker compose up` starts OpenSearch and the API, and `/health` reports both as up.
 
+### FR-14 Folders left out of the index (Should, Added)
+
+1. A sub-folder whose name is on `GDRIVE_EXCLUDE_FOLDERS` is not entered, at any depth and in any
+   letter case. Its files are not listed, downloaded or indexed.
+2. The default list is `Archive,Restricted`. An empty value reads every folder.
+3. The sync report names the folders that were left out.
+4. A document indexed before its folder went on the list is removed by the next sync.
+
 ## Non-functional requirements
 
 - **Grounded:** an answer comes from the documents or the service says it does not know.
