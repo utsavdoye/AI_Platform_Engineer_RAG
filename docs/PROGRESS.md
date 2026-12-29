@@ -11,7 +11,7 @@ An item is marked done once its checks have passed.
 | FR-04 Embeddings | Done | 6 offline tests in `tests/test_embedder.py`, plus one with the real model (`RUN_SLOW=1`): 384 dimensions, a refund question lands next to the refund text |
 | FR-05 Vector storage and search | Done | 7 tests in `tests/test_store.py`, each run against OpenSearch 3.10 in Docker and against the in-memory stand-in the other tests use |
 | FR-06 Sync pipeline | Done (real Drive run pending) | 10 tests in `tests/test_sync.py` (one writes into a real OpenSearch) and 4 in `tests/test_api.py`, with a fake Drive |
-| FR-07 Grounded answers | Not started | |
+| FR-07 Grounded answers | Done | 22 tests in `tests/test_answer.py` and `tests/test_llm.py`, 8 for `/ask` in `tests/test_api.py`. Run for real on the sample documents with `llama3.2:3b`: see DECISIONS 16 |
 | FR-08 Incremental sync | Not started | |
 | FR-09 Async pipeline | Not started | |
 | FR-10 Metadata filtering | Not started | |

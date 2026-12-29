@@ -101,8 +101,9 @@ deleted and failed, and a list of per-file errors.
 
 ## Risks
 
-- **Small local LLM.** `llama3.2:3b` sometimes forgets to cite. The service then falls back to the files
-  of the retrieved chunks, which can list one file too many.
+- **Small local LLM.** `llama3.2:3b` sometimes forgets to cite, and the service then names the
+  best-matching file as the source. It can also pull in an excerpt that only shares a word with the
+  question. A larger model is three environment variables away.
 - **Heading detection in PDFs is a heuristic.** A wrong guess makes a section label wrong, never loses
   text.
 - **In-memory cache and job list.** Fine for one process, wrong for several. See DECISIONS.md.

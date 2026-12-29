@@ -74,3 +74,21 @@ is optional so local use stays simple.
 **15. No LangChain or LlamaIndex.**
 The assignment tests understanding of the pipeline. Six plain functions show it better than a framework
 call.
+
+**16. `MIN_SCORE` is 0.5, measured on the sample documents.**
+With `bge-small-en-v1.5` and the five files in `samples/`: 14 real questions scored 0.60 to 0.86 on
+their best chunk, and all 14 found the right file first. Questions about nothing in the documents
+(football, baking, physics) scored 0.42 to 0.47. Questions that sound close but have no answer ("what is
+the office wifi password?") scored 0.52 to 0.67, so no threshold can catch those: the LLM's own "not
+found" rule does, and did in every trial. 0.5 sits between the two clear groups and leans towards
+answering.
+
+**17. A section of one sentence is still its own chunk (`CHUNK_MIN_WORDS` = 12).**
+The first value was 30. Policy documents are full of two-line sections, and those were being glued to
+the next section under the wrong heading: "Can I work from home?" missed the Remote Work section because
+it sat inside the Bereavement Leave chunk. At 12 the same question scores 0.70 on the right section.
+
+**18. `/ask` also returns the excerpts.**
+The brief asks for `answer` and `sources`. The answer contains markers like `[2]`, and they only mean
+something if the reader can see excerpt 2, so the reply lists the excerpts with file, section, page and
+score. It is also the quickest way to see why an answer came out the way it did.

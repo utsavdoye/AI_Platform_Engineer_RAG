@@ -8,9 +8,11 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app import config as C
-from app.api.schemas import DocumentInfo
+from app.api.schemas import AskRequest, AskResponse, DocumentInfo
 from app.connectors.gdrive import DriveClient, DriveError
 from app.pipeline.sync import SyncJob, run_sync
+from app.rag.answer import answer
+from app.rag.llm import LLMError
 from app.search.store import ChunkStore, StoreError
 
 log = logging.getLogger(__name__)
@@ -50,6 +52,12 @@ async def store_unavailable(request: Request, error: StoreError) -> JSONResponse
     return JSONResponse(status_code=503, content={"detail": str(error)})
 
 
+@app.exception_handler(LLMError)
+async def llm_failed(request: Request, error: LLMError) -> JSONResponse:
+    log.error("LLM failed on %s", request.url.path, exc_info=error)
+    return JSONResponse(status_code=502, content={"detail": str(error)})  # 502: the service behind us
+
+
 @app.get("/health")
 def health(store: Store) -> dict:
     """Tells a caller (or Docker) that the process is up, and whether it can reach OpenSearch."""
@@ -69,3 +77,9 @@ async def sync_drive(drive: Drive, store: Store) -> SyncJob:
 def documents(store: Store) -> list[DocumentInfo]:
     """The documents that are indexed and can be asked about."""
     return store.list_documents()
+
+
+@app.post("/ask")
+async def ask(body: AskRequest, store: Store) -> AskResponse:
+    """Answer a question from the indexed documents, and say which files the answer came from."""
+    return await answer(body.query, store)

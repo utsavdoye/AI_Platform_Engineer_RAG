@@ -73,6 +73,7 @@ deployment needs. Could = bonus.
 ### FR-07 Grounded answers and `POST /ask` (Must, Brief E F)
 
 1. Returns `{"answer": "...", "sources": ["file.pdf", ...]}`. Sources are the files the answer cites.
+   The reply also lists the numbered excerpts the model was shown, so every `[n]` can be checked.
 2. The question is embedded, the top chunks are retrieved and given to the LLM as numbered excerpts.
 3. If no chunk reaches `MIN_SCORE`, the reply says the answer was not found. The LLM is not called and
    `sources` is empty.

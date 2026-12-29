@@ -5,6 +5,8 @@ import pytest
 from app import config as C
 from app.api.main import app, get_drive, get_store
 from app.filetypes import TEXT
+from app.rag import llm
+from app.rag.llm import LLMError
 from app.search.store import StoreError
 from tests.fakes import FakeDrive, FakeStore
 
@@ -85,3 +87,47 @@ def test_when_opensearch_is_down_the_api_answers_503(api, store, monkeypatch):
 
     assert response.status_code == 503
     assert response.json() == {"detail": "OpenSearch is not reachable. Is it running?"}
+
+
+@pytest.fixture
+def indexed(api, drive, monkeypatch):
+    """The API with one small document already synced."""
+    monkeypatch.setattr(C, "MIN_SCORE", 0.0)  # the offline embedder's scores mean nothing
+    drive.add("t1", "refunds.txt", TEXT, b"Refunds are paid within 14 days.")
+    api.post("/sync-drive")
+    return api
+
+
+def test_ask_answers_with_sources_and_the_excerpts_it_read(indexed):
+    response = indexed.post("/ask", json={"query": "  When are refunds paid?  "})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["answer"] == "This is a stand-in reply that cites the first excerpt [1]."
+    assert body["sources"] == ["refunds.txt"]
+    [excerpt] = body["excerpts"]
+    assert (excerpt["number"], excerpt["file_name"], excerpt["text"]) == (
+        1,
+        "refunds.txt",
+        "Refunds are paid within 14 days.",
+    )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"query": ""}, {"query": "   "}, {"query": "x" * 1001}, {"query": 7}, {"query": "hi", "extra": 1}],
+)
+def test_ask_refuses_a_bad_question_with_422(indexed, body):
+    assert indexed.post("/ask", json=body).status_code == 422
+
+
+def test_ask_answers_502_when_the_llm_fails(indexed, monkeypatch):
+    async def broken(system, user):
+        raise LLMError("The LLM answered 401: check LLM_API_KEY")
+
+    monkeypatch.setattr(llm, "chat", broken)
+
+    response = indexed.post("/ask", json={"query": "When are refunds paid?"})
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "The LLM answered 401: check LLM_API_KEY"}

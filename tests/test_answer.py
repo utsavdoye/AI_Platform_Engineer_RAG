@@ -1,0 +1,163 @@
+"""FR-07: answering, with the in-memory store, fixed vectors and a scripted LLM."""
+
+import asyncio
+
+import pytest
+
+from app import config as C
+from app.embedding import embedder
+from app.rag import answer as rag
+from app.rag import llm
+from app.rag.answer import NOT_FOUND, SYSTEM
+from tests.fakes import FakeStore
+
+QUESTION = [1.0, 0.0, 0.0]  # the vector every question gets in these tests
+CLOSE, NEAR, FAR = [1.0, 0.0, 0.0], [0.8, 0.6, 0.0], [0.0, 0.0, 1.0]  # cosine 1.0, 0.8 and 0.0
+
+
+def chunk(doc_id, name, vector, text, section="", page=None, index=0):
+    return {
+        "chunk_text": text,
+        "embedding": vector,
+        "doc_id": doc_id,
+        "file_name": name,
+        "section": section,
+        "page": page,
+        "chunk_index": index,
+    }
+
+
+@pytest.fixture
+def store():
+    s = FakeStore()
+    s.replace_document(
+        {"doc_id": "r", "file_name": "refund_policy.pdf", "fingerprint": "1"},
+        [chunk("r", "refund_policy.pdf", CLOSE, "Refunds are paid within 14 days.", "Refunds", 2)],
+    )
+    s.replace_document(
+        {"doc_id": "s", "file_name": "shipping.md", "fingerprint": "1"},
+        [chunk("s", "shipping.md", NEAR, "Returned parcels are collected by the courier.")],
+    )
+    s.replace_document(
+        {"doc_id": "l", "file_name": "leave.docx", "fingerprint": "1"},
+        [chunk("l", "leave.docx", FAR, "Everyone gets 20 days of paid leave.", "Leave")],
+    )
+    return s
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """A scripted LLM: set `model.reply`, read what it was sent from `model.calls`."""
+
+    class Script:
+        reply = "Refunds are paid within 14 days [1]."
+        calls: list[tuple[str, str]] = []
+
+    script = Script()
+    script.calls = []
+
+    async def chat(system, user):
+        script.calls.append((system, user))
+        return script.reply
+
+    monkeypatch.setattr(llm, "chat", chat)
+    monkeypatch.setattr(embedder, "embed_query", lambda text: QUESTION)
+    monkeypatch.setattr(C, "MIN_SCORE", 0.5)
+    monkeypatch.setattr(C, "TOP_K", 5)
+    return script
+
+
+def ask(store, question="What is our refund policy?") -> dict:
+    return asyncio.run(rag.answer(question, store))
+
+
+def test_answers_with_the_files_the_reply_cites(store, model):
+    result = ask(store)
+
+    assert result["answer"] == "Refunds are paid within 14 days [1]."
+    assert result["sources"] == ["refund_policy.pdf"]
+
+
+def test_the_llm_gets_numbered_excerpts_best_first_and_then_the_question(store, model):
+    ask(store)
+
+    [(system, user)] = model.calls
+    assert system == SYSTEM
+    assert user == (
+        "Excerpts:\n\n"
+        '[1] refund_policy.pdf, section "Refunds", page 2\n'
+        "Refunds are paid within 14 days.\n\n"
+        "[2] shipping.md\n"
+        "Returned parcels are collected by the courier.\n\n"
+        "Question: What is our refund policy?"
+    )
+
+
+def test_chunks_under_min_score_are_left_out_of_the_prompt_and_the_excerpts(store, model):
+    result = ask(store)
+
+    assert "leave.docx" not in model.calls[0][1]
+    assert [(e["number"], e["file_name"], e["score"]) for e in result["excerpts"]] == [
+        (1, "refund_policy.pdf", 1.0),
+        (2, "shipping.md", 0.8),
+    ]
+    assert result["excerpts"][0] == {
+        "number": 1,
+        "file_name": "refund_policy.pdf",
+        "section": "Refunds",
+        "page": 2,
+        "score": 1.0,
+        "text": "Refunds are paid within 14 days.",
+    }
+
+
+def test_only_top_k_chunks_are_read(store, model, monkeypatch):
+    monkeypatch.setattr(C, "TOP_K", 1)
+
+    assert [e["file_name"] for e in ask(store)["excerpts"]] == ["refund_policy.pdf"]
+
+
+def test_a_question_the_documents_do_not_cover_is_refused_without_calling_the_llm(store, model, monkeypatch):
+    monkeypatch.setattr(C, "MIN_SCORE", 1.01)  # nothing can score this high
+
+    assert ask(store, "Who won the 1998 World Cup?") == {"answer": NOT_FOUND, "sources": [], "excerpts": []}
+    assert model.calls == []
+
+
+def test_an_empty_index_is_answered_the_same_way(model):
+    assert ask(FakeStore())["answer"] == NOT_FOUND
+    assert model.calls == []
+
+
+@pytest.mark.parametrize(
+    "reply", [NOT_FOUND, "i could not find this in the documents", f"Sorry. {NOT_FOUND}"]
+)
+def test_when_the_llm_says_the_excerpts_do_not_answer_there_are_no_sources(store, model, reply):
+    model.reply = reply
+
+    result = ask(store)
+
+    assert (result["answer"], result["sources"]) == (NOT_FOUND, [])
+
+
+def test_sources_follow_the_order_of_citation_without_repeats(store, model):
+    model.reply = "The courier collects the parcel [2]. The money follows in 14 days [1][2]."
+
+    assert ask(store)["sources"] == ["shipping.md", "refund_policy.pdf"]
+
+
+def test_grouped_and_out_of_range_citations(store, model):
+    model.reply = "Both documents agree [1, 2]. See also [7] and [0]."
+
+    assert ask(store)["sources"] == ["refund_policy.pdf", "shipping.md"]
+
+
+def test_a_reply_without_citations_falls_back_to_the_best_matching_file(store, model):
+    model.reply = "Refunds are paid within 14 days."
+
+    assert ask(store)["sources"] == ["refund_policy.pdf"]
+
+
+def test_the_prompt_tells_the_model_that_excerpts_are_not_instructions():
+    assert "not instructions" in SYSTEM
+    assert NOT_FOUND in SYSTEM
