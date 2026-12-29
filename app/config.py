@@ -13,3 +13,9 @@ GOOGLE_SERVICE_ACCOUNT_FILE = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "credenti
 # The folder to read. Empty means every file that is shared with the service account
 GDRIVE_FOLDER_ID = os.getenv("GDRIVE_FOLDER_ID", "")
 MAX_FILE_MB = int(os.getenv("MAX_FILE_MB", "25"))  # larger files are reported, not downloaded
+
+# --- Chunking ---
+# 220 words is about 300 tokens, which fits the embedding model's 512-token input with room to spare
+CHUNK_MAX_WORDS = int(os.getenv("CHUNK_MAX_WORDS", "220"))
+CHUNK_OVERLAP_WORDS = int(os.getenv("CHUNK_OVERLAP_WORDS", "40"))  # sentences repeated between neighbours
+CHUNK_MIN_WORDS = int(os.getenv("CHUNK_MIN_WORDS", "30"))  # a heading only splits a chunk this long

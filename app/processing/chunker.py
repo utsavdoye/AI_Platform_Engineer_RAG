@@ -1,0 +1,148 @@
+"""Step 3 of processing: cut clean text into chunks.
+
+A chunk is what gets embedded and what the LLM later reads, so it should be one readable piece of
+text about one thing. The rules:
+
+1. Whole sentences are packed together until the next one would pass CHUNK_MAX_WORDS.
+2. The next chunk repeats the last sentences of the previous one (up to CHUNK_OVERLAP_WORDS), so a
+   fact that sits on the border is still found.
+3. A heading starts a new chunk and gives the chunk its section name.
+4. Nothing is dropped. A heading we wrongly detect only mislabels a section.
+"""
+
+import re
+from dataclasses import dataclass, replace
+
+from app import config as C
+from app.processing.extract import Page
+
+
+@dataclass
+class Chunk:
+    text: str
+    section: str  # the heading this chunk sits under, "" before the first heading
+    page: int | None  # PDFs only
+    index: int  # position in the document, starting at 0
+
+
+@dataclass
+class _Unit:
+    """The smallest piece we never cut: a sentence or a heading."""
+
+    text: str
+    page: int | None
+    section: str
+    heading: bool = False
+    new_line: bool = False  # first sentence of a paragraph, so it starts on its own line
+    repeat: bool = False  # copied from the previous chunk as overlap
+
+
+_MD_HEADING = re.compile(r"^#{1,6}\s+(.+?)[\s#]*$")
+_BULLET = re.compile(r"^(?:[-*•–]|\(?[a-z0-9]{1,2}[.)])\s")
+_NUMBERING = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
+# a sentence ends at . ! or ? followed by a space and a capital letter, digit or opening quote
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[\"'(\[]?[A-Z0-9])")
+
+
+def is_heading(line: str) -> str | None:
+    """The heading text if this line looks like a heading, otherwise None.
+
+    Markdown headings are certain (Google Docs and Word files arrive with them). For PDFs and text
+    files we guess: a short line with no closing punctuation, written in capitals or Title Case.
+    """
+    markdown = _MD_HEADING.match(line)
+    if markdown:
+        return markdown.group(1).strip("*_ ")
+    words = _NUMBERING.sub("", line).split()
+    if not words or len(words) > 8 or len(line) > 70 or line[-1] in ".,;:!?" or _BULLET.match(line):
+        return None
+    if not any(ch.isalpha() for ch in line):
+        return None
+    numbered = bool(_NUMBERING.match(line))
+    if line == line.upper() and sum(ch.isalpha() for ch in line) >= 3:
+        return line
+    # Title Case: every longer word starts with a capital ("Refund Eligibility", not "Submit the form")
+    if all(w[0].isupper() or w[0].isdigit() for w in words if len(w) > 3) and words[0][0].isupper():
+        if numbered or len(words) <= 6:
+            return line
+    return None
+
+
+def _sentences(text: str) -> list[str]:
+    out = []
+    for sentence in _SENTENCE_END.split(text):
+        words = sentence.split()
+        # a "sentence" longer than a whole chunk (a table, a run-on) is cut by word count
+        for start in range(0, len(words), C.CHUNK_MAX_WORDS):
+            out.append(" ".join(words[start : start + C.CHUNK_MAX_WORDS]))
+    return out
+
+
+def _units(pages: list[Page]) -> list[_Unit]:
+    """Walk the lines and turn them into headings and sentences, remembering page and section."""
+    units: list[_Unit] = []
+    section = ""
+
+    def close(paragraph: list[str], page: int | None) -> None:
+        for i, sentence in enumerate(_sentences(" ".join(paragraph))):
+            units.append(_Unit(sentence, page, section, new_line=i == 0))
+        paragraph.clear()
+
+    for page, text in pages:
+        paragraph: list[str] = []
+        for line in text.split("\n"):
+            line = line.strip()
+            heading = is_heading(line) if line else None
+            if not line:
+                close(paragraph, page)
+            elif heading:
+                close(paragraph, page)
+                section = heading
+                units.append(_Unit(heading, page, section, heading=True))
+            else:
+                if _BULLET.match(line):  # each list item is its own paragraph
+                    close(paragraph, page)
+                paragraph.append(line)  # other lines are joined: PDFs break lines mid-sentence
+        close(paragraph, page)
+    return units
+
+
+def _words(units: list[_Unit]) -> int:
+    return sum(len(u.text.split()) for u in units)
+
+
+def chunk_pages(pages: list[Page]) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    current: list[_Unit] = []
+
+    def emit(keep_overlap: bool) -> None:
+        fresh = [u for u in current if not u.repeat]
+        if not fresh:  # only overlap left over: there is nothing new to say
+            current.clear()
+            return
+        text = "".join(("\n" if u.new_line or u.heading else " ") + u.text for u in current).strip()
+        first = next((u for u in fresh if not u.heading), fresh[0])
+        chunks.append(Chunk(text, first.section, first.page, len(chunks)))
+        tail: list[_Unit] = []
+        if keep_overlap:
+            for u in reversed(current):
+                if u.heading or _words(tail) + _words([u]) > C.CHUNK_OVERLAP_WORDS:
+                    break
+                tail.insert(0, replace(u, repeat=True))
+        current[:] = tail
+
+    for unit in _units(pages):
+        if _words(current) + _words([unit]) > C.CHUNK_MAX_WORDS:
+            emit(keep_overlap=True)
+            if _words(current) + _words([unit]) > C.CHUNK_MAX_WORDS:
+                current.clear()  # the overlap does not fit next to this unit
+        if unit.heading:
+            body = _words([u for u in current if not u.repeat and not u.heading])
+            if body >= C.CHUNK_MIN_WORDS:
+                emit(keep_overlap=False)  # a new section starts clean, with no overlap
+            elif body == 0:
+                current[:] = [u for u in current if not u.repeat]
+            # otherwise the section so far is tiny: keep it together with the next one
+        current.append(unit)
+    emit(keep_overlap=False)
+    return chunks

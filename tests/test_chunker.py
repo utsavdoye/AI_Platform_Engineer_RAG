@@ -1,0 +1,108 @@
+"""FR-03: cutting text into chunks."""
+
+import pytest
+
+from app import config as C
+from app.processing.chunker import chunk_pages, is_heading
+
+
+@pytest.fixture(autouse=True)
+def small_chunks(monkeypatch):
+    monkeypatch.setattr(C, "CHUNK_MAX_WORDS", 50)
+    monkeypatch.setattr(C, "CHUNK_OVERLAP_WORDS", 12)
+    monkeypatch.setattr(C, "CHUNK_MIN_WORDS", 15)
+
+
+def sentences(n, topic="rule"):
+    return [f"Sentence {i} explains {topic} number {i} in plain simple words." for i in range(n)]
+
+
+def words(text):
+    return len(text.split())
+
+
+def test_no_chunk_is_over_the_limit_and_no_sentence_is_cut():
+    source = sentences(40)
+    chunks = chunk_pages([(None, " ".join(source))])
+    assert len(chunks) > 5
+    for chunk in chunks:
+        assert words(chunk.text) <= 50
+        for piece in chunk.text.replace(". ", ".|").split("|"):
+            assert piece in source
+
+
+def test_neighbouring_chunks_share_whole_sentences_up_to_the_overlap_limit():
+    source = sentences(40)
+    chunks = chunk_pages([(None, " ".join(source))])
+    for before, after in zip(chunks, chunks[1:], strict=False):
+        last_sentence = before.text.replace(". ", ".|").split("|")[-1]
+        assert after.text.startswith(last_sentence)
+        shared = [s for s in source if s in before.text and s in after.text]
+        assert 1 <= sum(words(s) for s in shared) <= 12
+
+
+def test_a_heading_starts_a_new_chunk_and_names_the_section():
+    text = (
+        "# Refunds\n\n"
+        + " ".join(sentences(3, "refund"))
+        + "\n\n# Returns\n\n"
+        + " ".join(sentences(3, "return"))
+    )
+    first, second = chunk_pages([(None, text)])
+    assert (first.section, second.section) == ("Refunds", "Returns")
+    assert first.text.startswith("Refunds\n")
+    assert "refund" not in second.text  # no overlap across a section boundary
+
+
+def test_a_tiny_section_is_not_cut_off_into_its_own_chunk():
+    chunks = chunk_pages([(None, "# Scope\n\nAll staff.\n\n# Refunds\n\nRefunds take 14 days.")])
+    assert len(chunks) == 1
+    assert "All staff." in chunks[0].text and "Refunds take 14 days." in chunks[0].text
+
+
+def test_one_sentence_longer_than_the_limit_is_split_by_words():
+    text = " ".join(f"word{i}" for i in range(130))
+    chunks = chunk_pages([(None, text)])
+    assert [words(c.text) for c in chunks] == [50, 50, 30]
+
+
+def test_nothing_is_lost():
+    text = (
+        "POLICY OVERVIEW\n"
+        + " ".join(sentences(12))
+        + "\n- first bullet item\n- second bullet item\n\n2.1 Final Notes\nThe end."
+    )
+    joined = " ".join(c.text for c in chunk_pages([(None, text)]))
+    for word in text.split():
+        assert word in joined
+
+
+def test_empty_text_gives_no_chunks():
+    assert chunk_pages([(None, "  \n\n ")]) == []
+    assert chunk_pages([]) == []
+
+
+def test_chunks_are_numbered_and_remember_their_page():
+    pages = [(1, "# Intro\n\n" + " ".join(sentences(4))), (2, "# Details\n\n" + " ".join(sentences(4)))]
+    chunks = chunk_pages(pages)
+    assert [c.index for c in chunks] == list(range(len(chunks)))
+    assert chunks[0].page == 1 and chunks[-1].page == 2
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("# Leave Policy", "Leave Policy"),
+        ("## **Carry Over**", "Carry Over"),
+        ("REFUND POLICY", "REFUND POLICY"),
+        ("2.1 Refund Eligibility", "2.1 Refund Eligibility"),
+        ("Refund Eligibility", "Refund Eligibility"),
+        ("Refunds are processed within 14 days.", None),
+        ("1. Submit the form online", None),
+        ("Employees may carry over five unused days into the next calendar year", None),
+        ("- Annual Leave", None),
+        ("14", None),
+    ],
+)
+def test_heading_detection(line, expected):
+    assert is_heading(line) == expected
