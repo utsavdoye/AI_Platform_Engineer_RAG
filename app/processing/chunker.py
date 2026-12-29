@@ -54,11 +54,15 @@ def is_heading(line: str) -> str | None:
     if markdown:
         return markdown.group(1).strip("*_ ")
     words = _NUMBERING.sub("", line).split()
-    if not words or len(words) > 8 or len(line) > 70 or line[-1] in ".,;:!?" or _BULLET.match(line):
+    numbered = bool(_NUMBERING.match(line))
+    # "1. Purpose" can be a heading or a list item, so a numbered line goes on to the Title Case
+    # check below. Lines that start with a dash or a letter ("- item", "a) item") are list items.
+    if _BULLET.match(line) and not numbered:
+        return None
+    if not words or len(words) > 8 or len(line) > 70 or line[-1] in ".,;:!?":
         return None
     if not any(ch.isalpha() for ch in line):
         return None
-    numbered = bool(_NUMBERING.match(line))
     if line == line.upper() and sum(ch.isalpha() for ch in line) >= 3:
         return line
     # Title Case: every longer word starts with a capital ("Refund Eligibility", not "Submit the form")
