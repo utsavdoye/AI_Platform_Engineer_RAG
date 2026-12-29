@@ -110,3 +110,18 @@ Options: an Ollama container in the compose file, Ollama on the host.
 An Ollama container would download a 2 GB model on first start and, on a Mac, run without the GPU. The
 API container reaches the host's Ollama through `host.docker.internal`. A hosted LLM needs no change to
 the compose file, only the three `LLM_*` settings.
+
+**22. A sync needs a folder id.**
+Options: an empty `GDRIVE_FOLDER_ID` means "every file shared with the service account", or a sync
+without it is refused.
+The first was the original behaviour and looked convenient. But anyone who learns the service
+account's address can share a file with it, and that file would then be indexed and quoted in answers.
+With a folder, only the people who can edit that folder decide what the service reads.
+
+**23. The API checks the Host header and the body size itself.**
+Options: leave both to a reverse proxy, or do them in the app.
+The normal way to run this is on one machine with no proxy and no API key, so the app is the only
+place these checks can be. The Host check stops a web page from reaching the local API through a
+domain that points at 127.0.0.1. The size check is there because FastAPI reads a request body before
+the API-key check runs. Both are a few lines and cost nothing when a proxy is added later.
+
