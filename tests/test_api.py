@@ -272,3 +272,49 @@ def test_ask_says_when_an_answer_came_from_the_cache_and_a_sync_that_changes_the
     drive.add("t2", "leave.txt", TEXT, b"Paid leave is 24 days.")
     indexed.post("/sync-drive?wait=true")
     assert indexed.post("/ask", json=question).json()["cached"] is False
+
+
+# --- FR-12: API key ---
+
+PROTECTED = [
+    ("post", "/sync-drive?wait=true"),
+    ("get", "/sync-drive/some-job"),
+    ("get", "/documents"),
+    ("post", "/ask"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), PROTECTED)
+@pytest.mark.parametrize(
+    "headers", [{}, {"X-API-Key": "wrong"}, {"X-API-Key": ""}, {"X-API-Key": "s3cret-key "}]
+)
+def test_with_a_key_set_every_endpoint_but_health_needs_it(api, monkeypatch, method, path, headers):
+    monkeypatch.setattr(C, "API_KEY", "s3cret-key")
+
+    response = api.request(method, path, headers=headers)
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Missing or wrong API key. Send it in the X-API-Key header."}
+
+
+def test_the_right_key_is_let_in_and_health_needs_none(api, monkeypatch):
+    monkeypatch.setattr(C, "API_KEY", "s3cret-key")
+
+    assert api.get("/documents", headers={"X-API-Key": "s3cret-key"}).status_code == 200
+    assert api.get("/health").status_code == 200
+
+
+def test_keys_are_compared_in_constant_time(api, monkeypatch):
+    from app.api import security
+
+    seen = []
+    monkeypatch.setattr(C, "API_KEY", "s3cret-key")
+    monkeypatch.setattr(security.hmac, "compare_digest", lambda a, b: seen.append((a, b)) or True)
+
+    api.get("/documents", headers={"X-API-Key": "a-guess"})
+
+    assert seen == [(b"a-guess", b"s3cret-key")]
+
+
+def test_with_no_key_set_the_api_is_open(api):
+    assert api.get("/documents").status_code == 200

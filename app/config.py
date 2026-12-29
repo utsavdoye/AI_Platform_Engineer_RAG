@@ -6,6 +6,8 @@ Other modules read these as `config.NAME` at call time, so a test can change one
 import os
 
 DATA_DIR = os.getenv("DATA_DIR", "data")  # downloaded Drive files are kept here
+# When set, callers must send it in an X-API-Key header. Empty leaves the API open (local use).
+API_KEY = os.getenv("API_KEY", "")
 
 # --- Google Drive ---
 # Path to the service-account key file (JSON) downloaded from Google Cloud

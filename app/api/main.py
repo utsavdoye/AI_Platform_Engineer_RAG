@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app import config as C
 from app.api.schemas import AskRequest, AskResponse, DocumentInfo, SyncRequest
+from app.api.security import require_api_key
 from app.connectors.gdrive import DriveClient, DriveError
 from app.pipeline import jobs
 from app.pipeline.sync import SyncJob
@@ -46,6 +47,7 @@ async def get_drive() -> DriveClient:
 # the tests swap these two for stand-ins through app.dependency_overrides
 Store = Annotated[ChunkStore, Depends(get_store)]
 Drive = Annotated[DriveClient, Depends(get_drive)]
+Protected = [Depends(require_api_key)]  # on every endpoint except /health
 
 
 @app.exception_handler(StoreError)
@@ -66,7 +68,7 @@ def health(store: Store) -> dict:
     return {"status": "ok", "opensearch": "up" if store.ping() else "down"}
 
 
-@app.post("/sync-drive", status_code=202)
+@app.post("/sync-drive", status_code=202, dependencies=Protected)
 async def sync_drive(
     drive: Drive, store: Store, response: Response, options: SyncRequest | None = None, wait: bool = False
 ) -> SyncJob:
@@ -89,7 +91,7 @@ async def sync_drive(
     return job
 
 
-@app.get("/sync-drive/{job_id}")
+@app.get("/sync-drive/{job_id}", dependencies=Protected)
 def sync_status(job_id: str) -> SyncJob:
     """How a sync is going, and its report once it has finished."""
     job = jobs.get(job_id)
@@ -98,13 +100,13 @@ def sync_status(job_id: str) -> SyncJob:
     return job
 
 
-@app.get("/documents")
+@app.get("/documents", dependencies=Protected)
 def documents(store: Store) -> list[DocumentInfo]:
     """The documents that are indexed and can be asked about."""
     return store.list_documents()
 
 
-@app.post("/ask")
+@app.post("/ask", dependencies=Protected)
 async def ask(body: AskRequest, store: Store) -> AskResponse:
     """Answer a question from the indexed documents, and say which files the answer came from.
 
