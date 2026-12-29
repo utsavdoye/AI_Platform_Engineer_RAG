@@ -34,8 +34,10 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      # the CPU build of PyTorch is a fraction of the size of the default GPU build
-      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dev.txt
+      # PyTorch first, from its CPU-only index (a fraction of the size of the GPU build).
+      # Everything else comes from PyPI alone.
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
       # without this the store tests would skip quietly if the service failed to start
