@@ -92,3 +92,21 @@ it sat inside the Bereavement Leave chunk. At 12 the same question scores 0.70 o
 The brief asks for `answer` and `sources`. The answer contains markers like `[2]`, and they only mean
 something if the reader can see excerpt 2, so the reply lists the excerpts with file, section, page and
 score. It is also the quickest way to see why an answer came out the way it did.
+
+**19. Filters are applied inside the vector search.**
+Options: filter the results afterwards, filter inside the k-NN query.
+Filtering afterwards can leave one chunk out of five, or none, although matching chunks exist further
+down the ranking. Inside the query, OpenSearch returns the five nearest among the chunks that match.
+
+**20. The cache key is the question (lower-cased, spaces squeezed) plus the filters, and a sync that
+changes the index empties the whole cache.**
+Options: expire by time only, clear per document, clear everything.
+Time alone would serve an answer from a policy that has just been replaced. Clearing per document needs
+a record of which answers used which chunks. The cache is small and cheap to refill, so it is cleared
+in full, and only when a sync really indexed or deleted something.
+
+**21. In Docker, the LLM stays on the host.**
+Options: an Ollama container in the compose file, Ollama on the host.
+An Ollama container would download a 2 GB model on first start and, on a Mac, run without the GPU. The
+API container reaches the host's Ollama through `host.docker.internal`. A hosted LLM needs no change to
+the compose file, only the three `LLM_*` settings.

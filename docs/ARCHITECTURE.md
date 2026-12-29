@@ -9,9 +9,10 @@
 | `app/embedding/` | Text to vectors, in batches | The local embedding model |
 | `app/search/` | Store chunks and vectors, find the closest chunks, keep per-file sync state | OpenSearch |
 | `app/rag/` | Build the prompt, call the LLM, work out the sources, cache answers | The LLM endpoint |
-| `app/pipeline/` | Run one sync from start to finish | The four folders above |
+| `app/pipeline/` | Run one sync from start to finish, in the background, one at a time | The four folders above |
 | `app/api/` | HTTP endpoints, input checks, API key | `pipeline` and `rag` |
 | `app/config.py` | Every setting, read from the environment | - |
+| `app/filetypes.py` | The file types the pipeline reads, and their short names for filtering | - |
 
 ```mermaid
 flowchart TD
