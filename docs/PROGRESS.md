@@ -17,4 +17,4 @@ An item is marked done once its checks have passed.
 | FR-10 Metadata filtering | Done | 11 filter cases in `tests/test_store.py`, each run on OpenSearch and on the stand-in, plus 11 cases through `/ask` in `tests/test_api.py` |
 | FR-11 Caching | Done | 6 tests under "caching" in `tests/test_answer.py` and 1 in `tests/test_api.py`: a repeat makes no search and no LLM call, entries expire, a sync that changes the index empties the cache |
 | FR-12 API key | Done | 19 cases in `tests/test_api.py`: each protected endpoint answers 401 without the key, with a wrong one and with a near miss; `/health` stays open; the comparison goes through `hmac.compare_digest` |
-| FR-13 Docker | Not started | |
+| FR-13 Docker | Done | `docker compose up -d --build` on a Mac: both containers report healthy, `/health` answers `opensearch: up`, the API runs as a non-root user and reaches Ollama on the host |

@@ -18,5 +18,27 @@ services:
       timeout: 5s
       retries: 12
 
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # inside Docker, OpenSearch is reached by its service name
+      OPENSEARCH_URL: http://opensearch:9200
+      # Ollama runs on your machine, outside Docker. A hosted LLM set in .env takes precedence.
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # makes that name work on Linux as well
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./credentials:/srv/credentials:ro
+      - drive-data:/srv/data
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
 volumes:
   opensearch-data:
+  drive-data:
