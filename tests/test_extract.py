@@ -1,8 +1,12 @@
 """FR-02: turning file bytes into text."""
 
+import tracemalloc
+import zipfile
+
 import pytest
 
 from app.filetypes import DOCX, GOOGLE_DOC, MARKDOWN, PDF, TEXT
+from app.processing import extract as extract_module
 from app.processing.extract import ExtractionError, extract
 from tests.fakes import make_docx, make_pdf
 
@@ -56,6 +60,47 @@ def test_docx_with_a_dtd_is_refused():
     bomb = '<!DOCTYPE x [<!ENTITY a "aaaa">]>'
     with pytest.raises(ExtractionError, match="DTD"):
         extract(make_docx([(None, "hello")], extra_xml=bomb), DOCX)
+
+
+def test_docx_with_a_dtd_in_utf16_is_refused_too():
+    # in UTF-16 every letter is two bytes, so a search for the plain bytes "<!DOCTYPE" finds nothing
+    bomb = '<!DOCTYPE x [<!ENTITY a "aaaa">]>'
+    with pytest.raises(ExtractionError, match="not a readable"):
+        extract(make_docx([(None, "hello")], extra_xml=bomb, encoding="utf-16"), DOCX)
+
+
+def test_docx_text_part_over_the_limit_is_refused(monkeypatch):
+    monkeypatch.setattr(extract_module, "_MAX_DOCX_XML", 1000)
+    with pytest.raises(ExtractionError, match="too large"):
+        extract(make_docx([(None, "word " * 500)], compression=zipfile.ZIP_DEFLATED), DOCX)
+
+
+def test_docx_that_lies_about_its_size_is_not_unzipped_in_full(monkeypatch):
+    monkeypatch.setattr(extract_module, "_MAX_DOCX_XML", 1000)
+    data = bytearray(make_docx([(None, "a" * 20_000_000)], compression=zipfile.ZIP_DEFLATED))
+    # the zip's list of contents sits at the end; the unzipped size is 24 bytes into the entry
+    entry = data.rindex(b"PK\x01\x02")
+    data[entry + 24 : entry + 28] = (10).to_bytes(4, "little")  # "this part is 10 bytes long"
+
+    tracemalloc.start()
+    with pytest.raises(ExtractionError):
+        extract(bytes(data), DOCX)
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    assert peak < 2_000_000  # the 20 MB inside were never unpacked
+
+
+@pytest.mark.parametrize("method", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_docx_with_an_unusual_compression_method_is_refused(method):
+    with pytest.raises(ExtractionError, match="compression"):
+        extract(make_docx([(None, "hello")], compression=method), DOCX)
+
+
+def test_docx_with_an_odd_heading_style_name_is_read_as_plain_text():
+    # "²".isdigit() is True but int("²") fails: this style name used to crash the reader
+    ((_, text),) = extract(make_docx([("Heading²", "Gifts")]), DOCX)
+    assert text == "Gifts"
 
 
 def test_bytes_that_are_not_a_docx_fail_with_a_reason():

@@ -139,8 +139,16 @@ def make_pdf(pages: list[str]) -> bytes:
     return out
 
 
-def make_docx(paragraphs: list[tuple[str | None, str]], extra_xml: str = "") -> bytes:
-    """A minimal .docx: (style, text) pairs, where style is None, 'Heading1', 'Title' or 'list'."""
+def make_docx(
+    paragraphs: list[tuple[str | None, str]],
+    extra_xml: str = "",
+    encoding: str = "utf-8",
+    compression: int = 0,
+) -> bytes:
+    """A minimal .docx: (style, text) pairs, where style is None, 'Heading1', 'Title' or 'list'.
+
+    `compression` is a zipfile constant; 0 is ZIP_STORED.
+    """
     import io
     import zipfile
 
@@ -155,6 +163,6 @@ def make_docx(paragraphs: list[tuple[str | None, str]], extra_xml: str = "") -> 
         body += f"<w:p>{props}<w:r><w:t>{text}</w:t></w:r></w:p>"
     xml = f'<?xml version="1.0"?>{extra_xml}<w:document xmlns:w="{ns}"><w:body>{body}</w:body></w:document>'
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as z:
-        z.writestr("word/document.xml", xml)
+    with zipfile.ZipFile(buffer, "w", compression) as z:
+        z.writestr("word/document.xml", xml.encode(encoding))
     return buffer.getvalue()

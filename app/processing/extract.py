@@ -55,12 +55,21 @@ def _docx(data: bytes) -> str:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             info = z.getinfo("word/document.xml")
-            if info.file_size > _MAX_DOCX_XML:
-                raise ExtractionError("the .docx is too large when unzipped")
-            xml = z.read(info)
-    except (zipfile.BadZipFile, KeyError) as e:
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                # Word only uses these two, and the others cannot be told to stop after N bytes
+                raise ExtractionError("the .docx uses a compression method Word never writes")
+            # The size written in the zip is whatever its author typed, so the real bytes are
+            # counted instead: unzipping stops one byte past the limit.
+            with z.open(info) as part:
+                raw = part.read(_MAX_DOCX_XML + 1)
+        if len(raw) > _MAX_DOCX_XML:
+            raise ExtractionError("the .docx is too large when unzipped")
+        # Word writes UTF-8. Decoding here means the DTD check below reads the same characters
+        # as the parser (a UTF-16 file would otherwise slip a DTD past a search for plain bytes).
+        xml = raw.decode("utf-8-sig")
+    except (zipfile.BadZipFile, KeyError, UnicodeDecodeError) as e:
         raise ExtractionError("not a readable .docx file") from e
-    if b"<!DOCTYPE" in xml or b"<!ENTITY" in xml:
+    if "<!DOCTYPE" in xml or "<!ENTITY" in xml:
         # Word never writes a DTD. One here means a crafted file built to exhaust memory.
         raise ExtractionError("the .docx contains a DTD and was refused")
     try:
@@ -86,7 +95,7 @@ def _docx(data: bytes) -> str:
         name = style.get(f"{_W}val", "") if style is not None else ""
         if name == "Title":
             text = "# " + text
-        elif name.startswith("Heading") and name[-1].isdigit():
+        elif name.startswith("Heading") and name[-1] in "123456789":
             text = "#" * int(name[-1]) + " " + text
         elif p.find(f"{_W}pPr/{_W}numPr") is not None:
             text = "- " + text
