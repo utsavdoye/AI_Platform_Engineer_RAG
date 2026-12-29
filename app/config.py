@@ -18,6 +18,14 @@ ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").replace(" ", "
 GOOGLE_SERVICE_ACCOUNT_FILE = os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE", "credentials/service-account.json")
 # The folder to read (the last part of its URL). Required: a sync without it is refused
 GDRIVE_FOLDER_ID = os.getenv("GDRIVE_FOLDER_ID", "")
+# Sub-folders with these names are not read, wherever they sit in the tree (letter case is ignored).
+# An old version of a policy contradicts the current one, and the API has no user accounts: whatever
+# is indexed can be read by every caller. Set it to nothing to read every folder.
+GDRIVE_EXCLUDE_FOLDERS = [
+    name.strip().lower()
+    for name in os.getenv("GDRIVE_EXCLUDE_FOLDERS", "Archive,Restricted").split(",")
+    if name.strip()
+]
 MAX_FILE_MB = int(os.getenv("MAX_FILE_MB", "25"))  # larger files are reported, not downloaded
 SYNC_CONCURRENCY = int(os.getenv("SYNC_CONCURRENCY", "4"))  # files downloaded and processed at once
 

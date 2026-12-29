@@ -52,6 +52,7 @@ class DriveClient:
     def __init__(self, credentials=None, transport: httpx.AsyncBaseTransport | None = None):
         self._creds = credentials  # None only in tests, where a fake transport needs no token
         self._refreshing = asyncio.Lock()
+        self.skipped_folders: list[str] = []  # left out by GDRIVE_EXCLUDE_FOLDERS in the last listing
         self._http = httpx.AsyncClient(base_url=API, transport=transport, timeout=60)
 
     @classmethod
@@ -103,7 +104,7 @@ class DriveClient:
         raise DriveError(f"Google Drive answered {r.status_code}{f' ({hint})' if hint else ''}: {detail}")
 
     async def list_files(self, folder_id: str) -> list[DriveFile]:
-        """Every supported file in the folder and its sub-folders."""
+        """Every supported file in the folder and its sub-folders, except excluded sub-folders."""
         if not folder_id:
             # Without a folder, Drive would list every file anyone has shared with the service
             # account, and anybody who learns its address can share a file with it.
@@ -112,6 +113,7 @@ class DriveClient:
             # the id goes into Drive's query string, so anything unusual is refused
             raise DriveError("GDRIVE_FOLDER_ID may only contain letters, digits, '-' and '_'")
         found: dict[str, DriveFile] = {}
+        self.skipped_folders = []
         folders, visited = [folder_id], {folder_id}
         while folders:
             folder = folders.pop()
@@ -126,7 +128,10 @@ class DriveClient:
                 page = (await self._get("/files", params)).json()
                 for f in page.get("files", []):
                     if f["mimeType"] == FOLDER:
-                        if f["id"] not in visited and _ID.fullmatch(f["id"]):
+                        if f["name"].strip().lower() in C.GDRIVE_EXCLUDE_FOLDERS:
+                            # not entered, so nothing below it is listed, downloaded or indexed
+                            self.skipped_folders.append(f["name"])
+                        elif f["id"] not in visited and _ID.fullmatch(f["id"]):
                             visited.add(f["id"])
                             folders.append(f["id"])
                     elif f["mimeType"] in SUPPORTED:

@@ -80,6 +80,43 @@ def test_list_goes_into_sub_folders_and_skips_other_file_types():
     assert sorted(f.name for f in files) == ["inner", "top.pdf", "word.docx"]
 
 
+def test_folders_on_the_exclude_list_are_not_entered(monkeypatch):
+    monkeypatch.setattr(C, "GDRIVE_EXCLUDE_FOLDERS", ["archive", "restricted"])
+    tree = {
+        "root": [
+            drive_json("pol", "Policies", FOLDER),
+            drive_json("old", "Archive", FOLDER),
+            drive_json("1", "top.pdf", PDF),
+        ],
+        "pol": [drive_json("sec", "RESTRICTED", FOLDER), drive_json("2", "refunds.pdf", PDF)],
+        "old": [drive_json("3", "refunds_2024.pdf", PDF)],
+        "sec": [drive_json("4", "salaries.txt", TEXT)],
+    }
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.params["q"].split("'")[1])
+        return httpx.Response(200, json={"files": tree[asked[-1]]})
+
+    drive = client_for(handler)
+    files = asyncio.run(drive.list_files("root"))
+
+    assert sorted(f.name for f in files) == ["refunds.pdf", "top.pdf"]
+    assert sorted(asked) == ["pol", "root"]  # Drive is never asked what the two folders hold
+    assert sorted(drive.skipped_folders) == ["Archive", "RESTRICTED"]  # any depth, any letter case
+
+
+def test_an_empty_exclude_list_reads_every_folder(monkeypatch):
+    monkeypatch.setattr(C, "GDRIVE_EXCLUDE_FOLDERS", [])
+    tree = {"root": [drive_json("old", "Archive", FOLDER)], "old": [drive_json("3", "refunds_2024.pdf", PDF)]}
+    drive = client_for(
+        lambda request: httpx.Response(200, json={"files": tree[request.url.params["q"].split("'")[1]]})
+    )
+
+    assert [f.name for f in asyncio.run(drive.list_files("root"))] == ["refunds_2024.pdf"]
+    assert drive.skipped_folders == []
+
+
 def test_google_docs_are_exported_as_markdown_and_other_files_downloaded():
     calls = []
 

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import httpx
 
 from app.connectors.gdrive import DriveClient
-from app.filetypes import FILE_TYPES, GOOGLE_DOC
+from app.filetypes import FILE_TYPES, FOLDER, GOOGLE_DOC
 from app.search.store import Hit, StoreError
 
 
@@ -20,11 +20,19 @@ class FakeDrive:
     def __init__(self):
         self.meta: dict[str, dict] = {}
         self.content: dict[str, bytes] = {}
+        self.parent: dict[str, str] = {}  # id -> the sub-folder it is in; absent means the top folder
         self.downloads: list[str] = []  # ids, in the order they were downloaded
 
-    def add(self, file_id, name, mime, data: bytes, modified="2026-01-01T00:00:00.000Z"):
+    def add(self, file_id, name, mime, data: bytes, modified="2026-01-01T00:00:00.000Z", folder=None):
         self.meta[file_id] = drive_json(file_id, name, mime, modified, size=str(len(data)))
         self.content[file_id] = data
+        if folder:
+            self.parent[file_id] = folder
+
+    def add_folder(self, folder_id, name, folder=None):
+        self.meta[folder_id] = drive_json(folder_id, name, FOLDER)
+        if folder:
+            self.parent[folder_id] = folder
 
     def remove(self, file_id):
         del self.meta[file_id], self.content[file_id]
@@ -32,7 +40,10 @@ class FakeDrive:
     def handler(self, request: httpx.Request) -> httpx.Response:
         parts = request.url.path.removeprefix("/drive/v3/files").strip("/").split("/")
         if parts == [""]:
-            return httpx.Response(200, json={"files": list(self.meta.values())})
+            asked = request.url.params["q"].split("'")[1]
+            inside = asked if asked in self.meta else None  # any other id is the top folder
+            files = [meta for file_id, meta in self.meta.items() if self.parent.get(file_id) == inside]
+            return httpx.Response(200, json={"files": files})
         file_id = parts[0]
         if file_id not in self.content:
             return httpx.Response(404, json={"error": {"message": f"File not found: {file_id}"}})

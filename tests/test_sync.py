@@ -359,3 +359,24 @@ def test_a_bug_in_the_pipeline_ends_the_job_instead_of_leaving_it_running(monkey
 
     assert (job.status, job.error) == ("failed", "unexpected error, see the server log")
     assert job.finished_at is not None
+
+
+# --- FR-14: folders left out of the index ---
+
+
+def test_an_excluded_folder_is_reported_and_what_was_indexed_from_it_is_removed(monkeypatch):
+    drive, store = FakeDrive(), FakeStore()
+    drive.add("t1", "refunds.txt", TEXT, REFUNDS)
+    drive.add_folder("f1", "Restricted")
+    drive.add("t2", "salaries.txt", TEXT, b"The chief executive is paid 100 a year.", folder="f1")
+
+    monkeypatch.setattr(C, "GDRIVE_EXCLUDE_FOLDERS", [])
+    job = run(drive, store)
+    assert (job.indexed, job.skipped_folders, sorted(store.docs)) == (2, [], ["t1", "t2"])
+
+    # the folder goes on the list after its file was indexed: the next sync takes the file out
+    monkeypatch.setattr(C, "GDRIVE_EXCLUDE_FOLDERS", ["restricted"])
+    job = run(drive, store)
+    assert (job.found, job.deleted, job.skipped_folders) == (1, 1, ["Restricted"])
+    assert sorted(store.docs) == ["t1"]
+    assert drive.downloads.count("t2") == 1

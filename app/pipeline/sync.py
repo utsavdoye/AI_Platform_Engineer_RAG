@@ -39,6 +39,7 @@ class SyncJob:
     started_at: str = field(default_factory=_now)
     finished_at: str | None = None
     found: int = 0  # supported files seen in Drive
+    skipped_folders: list[str] = field(default_factory=list)  # left out by GDRIVE_EXCLUDE_FOLDERS
     indexed: int = 0
     skipped: int = 0  # unchanged since the last sync, so not downloaded again
     deleted: int = 0  # gone from Drive, so removed from the index
@@ -128,6 +129,7 @@ async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bo
         # Drive is listed before a full sync clears anything: if Drive refuses, the index stays as it was
         files = await drive.list_files(C.GDRIVE_FOLDER_ID)
         job.found = len(files)
+        job.skipped_folders = sorted(drive.skipped_folders)
         await asyncio.to_thread(store.reset if full else store.ensure_indices, dimension)
         if full:
             # the index starts again from nothing, so the saved copies do too
