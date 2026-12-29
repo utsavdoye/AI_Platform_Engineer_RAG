@@ -11,6 +11,22 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      # the store tests run against a real OpenSearch
+      opensearch:
+        image: opensearchproject/opensearch:3.10.1
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: "true"
+          DISABLE_INSTALL_DEMO_CONFIG: "true"
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       # actions are pinned to a commit so a moved tag cannot change what runs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,6 +38,8 @@ jobs:
       - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dev.txt
       - run: ruff check .
       - run: ruff format --check .
+      # without this the store tests would skip quietly if the service failed to start
+      - run: curl -sf http://localhost:9200
       - run: pytest -q
         env:
           FAKE_MODELS: "1"

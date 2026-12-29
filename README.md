@@ -9,12 +9,13 @@ turns the chunks into vectors, stores them in OpenSearch, and answers questions 
 
 ## Run it
 
-You need Python 3.13.
+You need Python 3.13 and Docker.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
+docker compose up -d opensearch
 uvicorn app.api.main:app --reload
 ```
 
@@ -26,6 +27,9 @@ Then open http://127.0.0.1:8000/health. The API docs page is at http://127.0.0.1
 ruff check . && ruff format --check .
 pytest -q
 ```
+
+The tests need no Google account and no model download. The storage tests use the OpenSearch
+container when it is running and are skipped when it is not.
 
 ## Docs
 

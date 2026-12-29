@@ -28,3 +28,7 @@ EMBED_QUERY_PREFIX = os.getenv(
     "EMBED_QUERY_PREFIX", "Represent this sentence for searching relevant passages: "
 )
 FAKE_MODELS = os.getenv("FAKE_MODELS", "0") == "1"  # offline stand-ins for the models, for tests only
+
+# --- Search ---
+# For a cluster with a login, put it in the URL: https://user:password@host:9200
+OPENSEARCH_URL = os.getenv("OPENSEARCH_URL", "http://localhost:9200")

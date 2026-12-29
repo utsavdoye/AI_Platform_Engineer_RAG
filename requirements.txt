@@ -12,3 +12,5 @@ requests==2.34.2
 pypdf==7.4.2
 # runs the embedding model locally (pulls in PyTorch)
 sentence-transformers==6.3.0
+# official OpenSearch client, with a bulk helper for indexing many chunks at once
+opensearch-py==3.2.0

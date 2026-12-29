@@ -4,6 +4,7 @@ import httpx
 
 from app.connectors.gdrive import DriveClient
 from app.filetypes import GOOGLE_DOC
+from app.search.store import Hit, StoreError
 
 
 def drive_json(file_id, name, mime, modified="2026-01-01T00:00:00.000Z", **extra):
@@ -41,6 +42,48 @@ class FakeDrive:
 
     def client(self) -> DriveClient:
         return DriveClient(transport=httpx.MockTransport(self.handler))
+
+
+class FakeStore:
+    """ChunkStore kept in memory, with the same methods. tests/test_store.py runs one set of tests
+    against both, which is what keeps this stand-in honest."""
+
+    def __init__(self):
+        self.dim = None
+        self.docs: dict[str, dict] = {}
+        self.chunks: dict[str, list[dict]] = {}
+
+    def ping(self) -> bool:
+        return True
+
+    def ensure_indices(self, dim: int) -> None:
+        if self.dim not in (None, dim):
+            raise StoreError(f"The index holds vectors of {self.dim} numbers, not {dim}.")
+        self.dim = dim
+
+    def reset(self, dim: int) -> None:
+        self.docs, self.chunks, self.dim = {}, {}, dim
+
+    def replace_document(self, doc: dict, chunks: list[dict]) -> None:
+        self.docs[doc["doc_id"]] = doc
+        self.chunks[doc["doc_id"]] = list(chunks)
+
+    def delete_document(self, doc_id: str) -> None:
+        self.docs.pop(doc_id, None)
+        self.chunks.pop(doc_id, None)
+
+    def list_documents(self) -> list[dict]:
+        return sorted(self.docs.values(), key=lambda d: d["file_name"].lower())
+
+    def document_states(self) -> dict[str, str]:
+        return {d["doc_id"]: d["fingerprint"] for d in self.docs.values()}
+
+    def search(self, vector: list[float], k: int) -> list[Hit]:
+        hits = []
+        for chunk in (c for chunks in self.chunks.values() for c in chunks):
+            cosine = sum(a * b for a, b in zip(vector, chunk["embedding"], strict=True))
+            hits.append(Hit(cosine, {key: v for key, v in chunk.items() if key != "embedding"}))
+        return sorted(hits, key=lambda h: -h.score)[:k]
 
 
 def make_pdf(pages: list[str]) -> bytes:
