@@ -230,6 +230,8 @@ The defaults are meant for one machine. Before other people can reach the API:
 - The people who can add files to the Drive folder are trusted. Size, page and text limits stop a
   crafted file from exhausting memory, but there is no time limit per file, so a PDF built to be slow
   can keep one sync busy for a long time.
+- A document in the folder can contain text that tries to instruct the model. The prompt tells the
+  model to treat excerpts as data, which lowers the risk but cannot remove it.
 - `/docs` stays open when an API key is set. It shows the shape of the API, not its data.
 
 ## Docs

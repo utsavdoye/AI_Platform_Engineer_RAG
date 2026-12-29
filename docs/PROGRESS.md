@@ -20,7 +20,7 @@ An item is marked done once its checks have passed.
 | FR-13 Docker | Done | `docker compose up -d --build` on a Mac: both containers report healthy, `/health` answers `opensearch: up`, the API runs as a non-root user and reaches Ollama on the host |
 | Sample documents, queries and outputs | Done | `docs/SAMPLE_QUERIES.md`: captured from a running instance with the real models, timings measured with `curl` |
 | Plain-language guide | Done | `document.md`, checked against the code and the measured numbers |
-| Security review | Done; three findings wait for the owner's decision | A full audit with independent second checks: 17 findings (6 medium, 11 low, none higher). 14 are fixed, each code fix with a test that fails on the old code. The other three are design limits (no login on the bundled OpenSearch, no time limit per file, prompt injection) listed under Known limits in the README. The report is kept out of Git |
+| Security review | Done; three findings accepted as known limits (DECISIONS 24) | A full audit with independent second checks: 17 findings (6 medium, 11 low, none higher). 14 are fixed, each code fix with a test that fails on the old code. The other three are design limits (no login on the bundled OpenSearch, no time limit per file, prompt injection) listed under Known limits in the README. The report is kept out of Git |
 
 ## Still open
 

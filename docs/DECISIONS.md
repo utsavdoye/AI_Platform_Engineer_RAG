@@ -127,3 +127,17 @@ place these checks can be. The Host check stops a web page from reaching the loc
 domain that points at 127.0.0.1. The size check is there because FastAPI reads a request body before
 the API-key check runs. Both are a few lines and cost nothing when a proxy is added later.
 
+**24. Three findings of the security review are accepted, not fixed.**
+Options for each: fix it now, or accept it as a known limit of a service that runs on one machine.
+- The bundled OpenSearch has no login. It listens on 127.0.0.1 only, so the risk is another program
+  on the same machine. Turning its security plugin on means certificates and a password in the
+  compose file, which makes the setup harder for no gain on a laptop. The README says to turn it on,
+  or to use a managed cluster, before the service goes on a server.
+- There is no time limit per file. Size, page and text limits already stop a crafted file from
+  exhausting memory. A time limit that really stops a stuck parser needs the parser in a separate
+  process: a timeout around a thread leaves the thread running. The people who can add files to the
+  folder are trusted (decision 22), so this waits until files come from people who are not.
+- A document can contain text that tries to instruct the model. The prompt tells the model that
+  excerpts are data, and an answer can only name files that were retrieved for the question. No
+  prompt removes the risk fully. The damage stops at a wrong answer: the model has no tools and
+  cannot change anything.
