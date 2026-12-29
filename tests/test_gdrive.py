@@ -7,7 +7,8 @@ import pytest
 
 from app import config as C
 from app.connectors import gdrive
-from app.connectors.gdrive import DOCX, FOLDER, GOOGLE_DOC, PDF, TEXT, DriveClient, DriveError, DriveFile
+from app.connectors.gdrive import DriveClient, DriveError, DriveFile
+from app.filetypes import DOCX, FOLDER, GOOGLE_DOC, PDF, TEXT
 from tests.fakes import FakeDrive, drive_json
 
 

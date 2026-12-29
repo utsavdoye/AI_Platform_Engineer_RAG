@@ -12,17 +12,10 @@ from dataclasses import dataclass
 import httpx
 
 from app import config as C
+from app.filetypes import FOLDER, GOOGLE_DOC, MARKDOWN, SUPPORTED
 
 API = "https://www.googleapis.com/drive/v3"
 SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]  # read-only: the smallest scope that works
-
-FOLDER = "application/vnd.google-apps.folder"
-GOOGLE_DOC = "application/vnd.google-apps.document"
-PDF = "application/pdf"
-DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-TEXT = "text/plain"
-MARKDOWN = "text/markdown"
-SUPPORTED = {GOOGLE_DOC, PDF, DOCX, TEXT, MARKDOWN, "text/x-markdown"}
 
 BACKOFF_SECONDS = 1.0  # first wait before a retry; it doubles each time
 _TRIES = 4
