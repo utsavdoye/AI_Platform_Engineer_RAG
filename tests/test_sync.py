@@ -273,6 +273,27 @@ def test_a_full_sync_rebuilds_everything(synced):
     assert (job.indexed, job.skipped) == (2, 0)
 
 
+def test_a_full_sync_keeps_the_index_when_drive_cannot_be_read(synced):
+    _, store = synced
+
+    def no_access(request):
+        return httpx.Response(404, json={"error": {"message": "File not found: abc"}})
+
+    job = run(DriveClient(transport=httpx.MockTransport(no_access)), store, full=True)
+
+    assert job.status == "failed"
+    assert sorted(store.docs) == ["t1", "t2"]
+
+
+def test_a_full_sync_also_drops_the_saved_copies_of_files_gone_from_drive(synced, data_dir):
+    drive, store = synced
+    drive.remove("t1")
+
+    run(drive, store, full=True)
+
+    assert [p.name for p in (data_dir / "documents").iterdir()] == ["t2.txt"]
+
+
 def test_a_file_that_failed_is_tried_again_on_the_next_sync():
     drive, store = FakeDrive(), FakeStore()
     drive.add("p1", "broken.pdf", PDF, b"this is not a pdf")

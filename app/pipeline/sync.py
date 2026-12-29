@@ -8,6 +8,7 @@ removed from the index. One file failing is written into the report and the rest
 
 import asyncio
 import logging
+import shutil
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -124,9 +125,13 @@ async def run_sync(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bo
     """Make the index match the Drive folder. `full` throws the index away first and rebuilds it."""
     try:
         dimension = await asyncio.to_thread(embedder.dimension)
-        await asyncio.to_thread(store.reset if full else store.ensure_indices, dimension)
+        # Drive is listed before a full sync clears anything: if Drive refuses, the index stays as it was
         files = await drive.list_files(C.GDRIVE_FOLDER_ID)
         job.found = len(files)
+        await asyncio.to_thread(store.reset if full else store.ensure_indices, dimension)
+        if full:
+            # the index starts again from nothing, so the saved copies do too
+            shutil.rmtree(Path(C.DATA_DIR) / "documents", ignore_errors=True)
         # what the index holds now: doc_id -> fingerprint (modified time, checksum and name)
         known = await asyncio.to_thread(store.document_states)
         changed = [f for f in files if known.get(f.id) != f.fingerprint]
