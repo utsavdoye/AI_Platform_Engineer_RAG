@@ -49,7 +49,13 @@ def build_prompt(query: str, hits: list[Hit]) -> str:
 
 def cited_files(reply: str, hits: list[Hit]) -> list[str]:
     """The files behind the [n] markers in the reply, in the order they are first cited."""
-    numbers = [int(n) for group in re.findall(r"\[([\d,\s]+)\]", reply) for n in re.findall(r"\d+", group)]
+    # more than three digits is never an excerpt number, and int() refuses one of several thousand
+    numbers = [
+        int(n)
+        for group in re.findall(r"\[([\d,\s]+)\]", reply)
+        for n in re.findall(r"\d+", group)
+        if len(n) <= 3
+    ]
     files = [hits[n - 1].chunk["file_name"] for n in numbers if 1 <= n <= len(hits)]
     return list(dict.fromkeys(files))  # drops repeats and keeps the order
 

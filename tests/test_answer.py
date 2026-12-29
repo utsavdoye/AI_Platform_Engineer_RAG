@@ -154,6 +154,13 @@ def test_grouped_and_out_of_range_citations(store, model):
     assert ask(store)["sources"] == ["refund_policy.pdf", "shipping.md"]
 
 
+def test_an_absurdly_long_number_in_a_citation_is_ignored(store, model):
+    # Python refuses to turn a number of more than 4300 digits into an int; this used to be a 500
+    model.reply = "Refunds take 14 days [" + "9" * 5000 + "] [2]."
+
+    assert ask(store)["sources"] == ["shipping.md"]
+
+
 def test_a_reply_without_citations_falls_back_to_the_best_matching_file(store, model):
     model.reply = "Refunds are paid within 14 days."
 
