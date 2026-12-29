@@ -210,7 +210,9 @@ document.md            the whole project explained in plain language
 
 The defaults are meant for one machine. Before other people can reach the API:
 
-- Set `API_KEY` to a long random value and `ALLOWED_HOSTS` to the server's own name.
+- Set `API_KEY` to a long random value and `ALLOWED_HOSTS` to the server's own name plus
+  `localhost`, for example `api.example.com,localhost`. The container's health check calls the API
+  as `localhost`, and without it Docker reports a working container as unhealthy.
 - Put a reverse proxy with HTTPS in front of it (Caddy, nginx, or the hosting platform's own). The
   API speaks plain HTTP, so without one the key and the answers cross the network readable.
 - Give OpenSearch a login: switch its security plugin back on or use a managed cluster, put the login
