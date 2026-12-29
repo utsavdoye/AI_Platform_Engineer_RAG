@@ -155,3 +155,14 @@ nothing from it ever leaves Drive. The names are a setting, `GDRIVE_EXCLUDE_FOLD
 report lists every folder that was left out, so the skip is never silent. Text such as
 "Confidential" inside a file is not used as the signal: ordinary policies carry that word too.
 
+**26. A table row is stored with its column names.**
+Options: keep a table as the text the reader gives, keep it as Markdown rows, or write every value
+next to the name of its column.
+Measured with `llama3.2:3b` on a leave table: from loose cell text and from the Markdown row
+`| Intern | 6 | 4 | 4 |` it answered 4 earned leaves, the number of another column. From
+`Employment type: Intern | Earned: 6 | Casual: 4 | Sick: 4` it answered 6. A named row also stays
+readable when a long table is split over two chunks, because it no longer needs the header row.
+This works where the columns are known: Word tables and the Markdown tables of a Google Doc. A PDF
+gives a table as lines of numbers with no cell borders, so those lines are only kept one per row
+and are not taken for headings.
+

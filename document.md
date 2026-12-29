@@ -273,6 +273,12 @@ This step affects answer quality more than any other. The rules in `chunker.py`:
 3. **A heading starts a new chunk.** Each chunk remembers the heading it sits under ("2. Return
    Window"). So one chunk is about one topic.
 4. **Nothing is thrown away.**
+5. **A table row keeps its own line, with its column names.** A row like `| Intern | 6 | 4 | 4 |`
+   does not say what the numbers are. It is stored as
+   `Employment type: Intern | Earned: 6 | Casual: 4 | Sick: 4`. Before this, the small model
+   answered "4 earned leaves" for an intern: it read the wrong column. In a PDF a table arrives as
+   plain lines of numbers (`G7, Tier 2 6400 1450 1020`). Those keep their own line too and are
+   never mistaken for headings.
 
 Why 220 words? The embedding model reads at most 512 tokens (a token is roughly three quarters of a
 word). 220 words is about 300 tokens, so a chunk always fits with room to spare. Much bigger and the
@@ -477,7 +483,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**222 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**224 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it
