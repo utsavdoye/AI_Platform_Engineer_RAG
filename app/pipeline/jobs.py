@@ -8,6 +8,7 @@ import asyncio
 
 from app.connectors.gdrive import DriveClient
 from app.pipeline.sync import SyncJob, run_sync
+from app.rag import cache
 from app.search.store import ChunkStore
 
 _KEEP = 20  # how many finished jobs stay readable
@@ -43,6 +44,8 @@ async def _run(job: SyncJob, drive: DriveClient, store: ChunkStore, full: bool) 
         await run_sync(job, drive, store, full)
     finally:
         await drive.aclose()
+        if full or job.indexed or job.deleted:
+            cache.answers.clear()  # the documents changed, so remembered answers may be out of date
 
 
 def get(job_id: str) -> SyncJob | None:

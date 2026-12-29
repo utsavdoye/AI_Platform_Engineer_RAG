@@ -4,11 +4,12 @@ embed the question -> find the closest chunks -> drop weak matches -> ask the LL
 """
 
 import asyncio
+import json
 import re
 
 from app import config as C
 from app.embedding import embedder
-from app.rag import llm
+from app.rag import cache, llm
 from app.search.store import ChunkStore, Hit
 
 NOT_FOUND = "I could not find this in the documents."
@@ -54,6 +55,18 @@ def cited_files(reply: str, hits: list[Hit]) -> list[str]:
 
 
 async def answer(query: str, store: ChunkStore, filters: dict | None = None) -> dict:
+    """The answer, its sources and the excerpts it was built from. Repeated questions are cached."""
+    # "What is the Refund policy?" and "what is the refund   policy?" are the same question
+    key = (" ".join(query.lower().split()), json.dumps(filters or {}, sort_keys=True))
+    cached = cache.answers.get(key)
+    if cached:
+        return {**cached, "cached": True}
+    result = await _answer(query, store, filters)  # an LLM failure raises here and is not cached
+    cache.answers.set(key, result)
+    return {**result, "cached": False}
+
+
+async def _answer(query: str, store: ChunkStore, filters: dict | None) -> dict:
     # embedding and searching block, so they run in a worker thread and the server stays responsive
     vector = await asyncio.to_thread(embedder.embed_query, query)
     hits = await asyncio.to_thread(store.search, vector, C.TOP_K, filters)

@@ -51,6 +51,7 @@ class AskResponse(BaseModel):
     answer: str
     sources: list[str]  # the files the answer cites
     excerpts: list[Excerpt]
+    cached: bool  # true when this answer was reused from an earlier, identical question
 
 
 class DocumentInfo(BaseModel):

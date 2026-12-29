@@ -8,12 +8,15 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.api.main import app  # noqa: E402
 from app.pipeline import jobs  # noqa: E402
+from app.rag import cache  # noqa: E402
 from app.search.store import ChunkStore  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def no_jobs_left_over():
-    jobs._jobs.clear()  # the job list is module state, so each test starts with it empty
+def clean_module_state():
+    # the job list and the answer cache live in module variables, so each test starts with them empty
+    jobs._jobs.clear()
+    cache.answers.clear()
 
 
 @pytest.fixture

@@ -254,3 +254,21 @@ def test_ask_with_filters_that_match_nothing_says_not_found(two_files):
 )
 def test_ask_refuses_unknown_or_malformed_filters_with_422(two_files, filters):
     assert two_files.post("/ask", json={"query": "How many days?", "filters": filters}).status_code == 422
+
+
+# --- FR-11: caching ---
+
+
+def test_ask_says_when_an_answer_came_from_the_cache_and_a_sync_that_changes_the_index_empties_it(
+    indexed, drive
+):
+    question = {"query": "When are refunds paid?"}
+    assert indexed.post("/ask", json=question).json()["cached"] is False
+    assert indexed.post("/ask", json=question).json()["cached"] is True
+
+    indexed.post("/sync-drive?wait=true")  # nothing changed in Drive, so the cache stays
+    assert indexed.post("/ask", json=question).json()["cached"] is True
+
+    drive.add("t2", "leave.txt", TEXT, b"Paid leave is 24 days.")
+    indexed.post("/sync-drive?wait=true")
+    assert indexed.post("/ask", json=question).json()["cached"] is False

@@ -40,6 +40,8 @@ OPENSEARCH_URL = os.getenv("OPENSEARCH_URL", "http://localhost:9200")
 TOP_K = int(os.getenv("TOP_K", "5"))  # how many chunks the LLM gets to read
 # Chunks scoring below this are treated as "not about the question". Measured on the sample documents.
 MIN_SCORE = float(os.getenv("MIN_SCORE", "0.5"))
+# The same question is answered from memory for this long. 0 switches the cache off.
+CACHE_TTL_SECONDS = float(os.getenv("CACHE_TTL_SECONDS", "300"))
 
 # --- LLM: any server that speaks the OpenAI-style /chat/completions format ---
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")  # Ollama on this machine

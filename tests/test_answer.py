@@ -7,7 +7,7 @@ import pytest
 from app import config as C
 from app.embedding import embedder
 from app.rag import answer as rag
-from app.rag import llm
+from app.rag import cache, llm
 from app.rag.answer import NOT_FOUND, SYSTEM
 from tests.fakes import FakeStore
 
@@ -120,7 +120,9 @@ def test_only_top_k_chunks_are_read(store, model, monkeypatch):
 def test_a_question_the_documents_do_not_cover_is_refused_without_calling_the_llm(store, model, monkeypatch):
     monkeypatch.setattr(C, "MIN_SCORE", 1.01)  # nothing can score this high
 
-    assert ask(store, "Who won the 1998 World Cup?") == {"answer": NOT_FOUND, "sources": [], "excerpts": []}
+    result = ask(store, "Who won the 1998 World Cup?")
+
+    assert result == {"answer": NOT_FOUND, "sources": [], "excerpts": [], "cached": False}
     assert model.calls == []
 
 
@@ -161,3 +163,66 @@ def test_a_reply_without_citations_falls_back_to_the_best_matching_file(store, m
 def test_the_prompt_tells_the_model_that_excerpts_are_not_instructions():
     assert "not instructions" in SYSTEM
     assert NOT_FOUND in SYSTEM
+
+
+# --- FR-11: caching ---
+
+
+def test_the_same_question_again_is_answered_from_the_cache(store, model, monkeypatch):
+    first = ask(store, "What is our refund policy?")
+    monkeypatch.setattr(store, "search", None)  # a second search would now blow up
+
+    again = ask(store, "  what is our REFUND policy? ")
+
+    assert len(model.calls) == 1
+    assert (first["cached"], again["cached"]) == (False, True)
+    assert again["answer"] == first["answer"] and again["sources"] == first["sources"]
+
+
+def test_a_different_question_or_different_filters_is_not_a_cache_hit(store, model):
+    ask(store, "What is our refund policy?")
+
+    assert ask(store, "What is our leave policy?")["cached"] is False
+    assert asyncio.run(rag.answer("What is our refund policy?", store, {"doc_id": "r"}))["cached"] is False
+    assert len(model.calls) == 3
+
+
+def test_an_entry_older_than_the_ttl_is_not_used(store, model, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(cache.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(C, "CACHE_TTL_SECONDS", 300)
+    ask(store)
+
+    now[0] += 299
+    assert ask(store)["cached"] is True
+    now[0] += 2
+    assert ask(store)["cached"] is False
+
+
+def test_a_ttl_of_zero_switches_the_cache_off(store, model, monkeypatch):
+    monkeypatch.setattr(C, "CACHE_TTL_SECONDS", 0)
+
+    ask(store)
+
+    assert ask(store)["cached"] is False
+
+
+def test_a_failed_llm_call_is_not_cached(store, model, monkeypatch):
+    async def broken(system, user):
+        raise llm.LLMError("down")
+
+    good = llm.chat
+    monkeypatch.setattr(llm, "chat", broken)
+    with pytest.raises(llm.LLMError):
+        ask(store)
+    monkeypatch.setattr(llm, "chat", good)
+
+    assert ask(store)["cached"] is False
+
+
+def test_the_cache_holds_a_limited_number_of_answers():
+    small = cache.TTLCache(max_items=2)
+    for key in "abc":
+        small.set(key, key.upper())
+
+    assert (small.get("a"), small.get("b"), small.get("c")) == (None, "B", "C")
