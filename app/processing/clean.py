@@ -19,9 +19,16 @@ def clean(text: str) -> str:
     return text.strip()
 
 
+_PAGE_NUMBER = re.compile(r"page \d+(?: of \d+)?", re.IGNORECASE)
+
+
 def strip_repeated_lines(pages: list[str]) -> list[str]:
-    """Drop lines that repeat on most pages of a PDF: running headers, footers, page numbers."""
-    if len(pages) < 3:
+    """Drop page-number lines, and lines that repeat on most pages of a PDF (headers and footers)."""
+    pages = [
+        "\n".join(line for line in page.splitlines() if not _PAGE_NUMBER.fullmatch(line.strip()))
+        for page in pages
+    ]
+    if len(pages) < 3:  # too few pages to tell a running header from ordinary text
         return pages
 
     def key(line: str) -> str:

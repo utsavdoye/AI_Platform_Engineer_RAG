@@ -35,3 +35,9 @@ def test_lines_repeating_on_most_pages_are_dropped():
 def test_short_documents_are_left_alone():
     pages = ["Same line\nA", "Same line\nB"]
     assert strip_repeated_lines(pages) == pages
+
+
+def test_page_number_lines_are_dropped_even_from_a_one_page_file():
+    pages = ["Refunds are paid within 14 days.\nPage 1 of 1", "See page 4 for details.\npage 2"]
+
+    assert strip_repeated_lines(pages) == ["Refunds are paid within 14 days.", "See page 4 for details."]
