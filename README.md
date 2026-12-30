@@ -17,7 +17,8 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 }
 ```
 
-New to the project? [document.md](document.md) explains every part in plain language.
+New to the project? [document.md](document.md) explains every part in plain language. To see it
+running first, there is a short screen recording in [video/](video/README.md).
 
 ## How it works
 
@@ -208,6 +209,7 @@ app/
 tests/                 one file per module, plus fakes.py with the stand-ins
 samples/               five made-up policy documents to try it with
 docs/                  requirements, architecture, decisions, sample queries
+video/                 a link to a screen recording of the service running
 document.md            the whole project explained in plain language
 ```
 
