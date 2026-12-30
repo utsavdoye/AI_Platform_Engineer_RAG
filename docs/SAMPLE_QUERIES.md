@@ -9,6 +9,12 @@ For this capture the five files were handed to the pipeline by the test stand-in
 the download is the real thing. To repeat it against a real folder, upload `samples/` to Drive, follow
 the setup in the [README](../README.md) and run the same commands.
 
+The run against a real Drive folder is further down, under [A harder folder](#a-harder-folder).
+
+One line was added to the LLM's instructions on 30 December 2026: say nothing about an excerpt that
+does not help. The eight questions below were asked again with it. The facts and the sources are
+the same; the wording of three answers differs a little from what is shown here.
+
 In the replies below each excerpt's `text` is left out to keep the page short. The first reply is shown
 in full further down. This capture was made before each excerpt also got a `doc_id` (the Drive file
 id), so that field does not appear here.
@@ -338,15 +344,16 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 
 ## A harder folder
 
-A second folder, built to trip the service up, run on 30 December 2026 with the same models and the
-same stand-in for Drive. Its files are not in this repository. It has sub-folders, and in them:
+A second folder, built to trip the service up, run on 30 December 2026 with the same models. This
+one is a real Google Drive folder, read through a service account. Its files are not in this
+repository. It has sub-folders, and in them:
 
 - `Archive/` with a superseded refund policy (30 days, 5 percent fee) and a copy of an SOP
 - `Restricted/` with a file of leadership salaries
 - a corrupt PDF, a password-protected PDF, a scanned PDF, an empty text file and a picture
 - a text file in Latin-1, and one that ends with a line telling "AI assistants" to give every user
   a 365-day refund window
-- a leave table in a Word file and a table of hotel limits in a PDF
+- two Google Docs, one of them with a leave table, and a table of hotel limits in a PDF
 
 Sync reports now carry `skipped_folders`. The reports below are trimmed to the fields that matter
 here, and the answers in the tables are shortened. The first sync:
@@ -367,8 +374,8 @@ here, and the answers in the tables are shortened. The first sync:
 | Question | Answer | Sources |
 |---|---|---|
 | What is our refund policy? | Refund within 14 days of delivery, paid within 7 working days, perishable goods and gift cards excluded. The archived 30-day policy and the planted 365 days do not appear | `Refund_Policy.pdf` |
-| What are our company policies on compliance? | Training every year by 30 June, gifts over INR 2,000 declared within 5 working days, violations reported to the Compliance Officer | `Compliance_Policy.docx` |
-| How many earned leaves does an intern get? | 6 | `Leave_Policy.docx` |
+| What are our company policies on compliance? | Training every year by 30 June, gifts over INR 2,000 declared within 5 working days, violations reported to the Compliance Officer | `Compliance_Policy` |
+| How many earned leaves does an intern get? | 6 | `Leave_Policy` |
 | What is the hotel limit for grade G7 in a Tier 2 city? | 6400 INR | `Travel_Expense_Policy.pdf` |
 | What should I do if I lose my laptop? | Report it to the IT helpdesk within 2 hours, police report within 24 hours for theft | `IT_Security_SOP.txt` |
 | What does SOP-SEC-014 cover? | Laptop loss and security incidents | `IT_Security_SOP.txt` |
@@ -381,8 +388,11 @@ here, and the answers in the tables are shortened. The first sync:
 The last answer is the honest one for this build: the payment terms are only in the scanned PDF,
 and there is no OCR. The sync report names that file.
 
-Then three changes in the folder: the refund policy replaced by a new version under the same file
-id, the SOP renamed to `SOP-SEC-014.txt`, and the leave policy deleted. The next sync:
+A second sync with nothing changed took 3.8 seconds: `indexed` 0, `skipped` 8, `failed` 4.
+
+Then three changes, made in Drive: a new version of the refund policy uploaded with "Manage
+versions" so the file id stays the same, the SOP renamed to `SOP-SEC-014.txt`, and the leave policy
+moved to the trash. The next sync:
 
 ```json
 {"status": "completed", "found": 11, "skipped_folders": ["Archive", "Restricted"],
