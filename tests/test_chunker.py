@@ -172,6 +172,22 @@ def test_naming_stops_once_it_has_added_too_much_to_one_document(monkeypatch):
     assert lines[-1] == "| Intern | 6 |"
 
 
+def test_a_table_row_longer_than_a_chunk_is_cut_like_other_text():
+    # one line of 2,000 cells: kept whole, it would be a single chunk eighty times the limit
+    row = "| " + " | ".join(["cell"] * 2000) + " |"
+    chunks = chunk_pages([(None, row)])
+    assert max(words(c.text) for c in chunks) <= 50
+    assert sum(c.text.count("cell") for c in chunks) >= 2000  # nothing is dropped
+
+
+def test_a_row_that_naming_would_push_over_the_chunk_size_keeps_its_own_text():
+    header = "| " + " | ".join(f"Column{i}" for i in range(20)) + " |"
+    row = "| " + " | ".join(str(i) for i in range(20)) + " |"  # 41 words; with names it is 59
+    chunks = chunk_pages([(None, header + "\n" + row)])
+    assert max(words(c.text) for c in chunks) <= 50
+    assert chunks[-1].text == row
+
+
 def test_number_rows_of_a_pdf_table_keep_their_lines_and_are_not_headings():
     # pypdf gives a table as one line per row. "G7, Tier 2 6400 1450" is short and capitalised, so
     # it passed for a heading: the table was cut off from its column header, and the text after

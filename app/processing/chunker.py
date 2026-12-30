@@ -86,11 +86,15 @@ def _is_table_row(line: str) -> bool:
     pypdf gives a table as one line per row, such as "G7, Tier 2 6400 1450 1020". That line is short
     and capitalised, so without this check it passes for a heading.
     """
+    words = line.split()
+    if len(words) > C.CHUNK_MAX_WORDS:
+        # A row is never cut, so one longer than a whole chunk is not treated as a row: it goes
+        # the way of ordinary text, which is cut by word count.
+        return False
     if line.startswith("|"):  # from a Google Doc or a Word table
         return True
     if len(line) > _MAX_HEADING_CHARS:
         return False
-    words = line.split()
     numbers = sum(w.replace(",", "").replace(".", "").strip("%()+-").isdigit() for w in words)
     return numbers >= 2 and numbers * 2 >= len(words)
 
@@ -157,8 +161,9 @@ def _units(pages: list[Page]) -> list[_Unit]:
                 # cannot grow into many times the size of its file.
                 if line.startswith("|") and added <= _MAX_NAMING_CHARS:
                     named, header = _named_cells(line, header)
-                    added += len(named) - len(line)
-                    line = named
+                    if len(named.split()) <= C.CHUNK_MAX_WORDS:  # else the names make it too long
+                        added += len(named) - len(line)
+                        line = named
                 units.append(_Unit(line, page, section, new_line=True))
             elif heading:
                 close(paragraph, page)

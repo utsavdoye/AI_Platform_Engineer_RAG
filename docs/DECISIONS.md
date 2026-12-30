@@ -167,5 +167,6 @@ gives a table as lines of numbers with no cell borders, so those lines are only 
 and are not taken for headings.
 Every column name is written into every row, so naming has limits. A first-row cell longer than 60
 characters is not used as a name, and naming stops once it has added 1,000,000 characters to one
-document. Rows past a limit keep their own text. Without these, a file of 1 MB with one long
-"column name" above many short rows would ask for gigabytes of memory.
+document. Rows past a limit keep their own text, and so does a row that its names would make longer
+than a chunk. A row that is longer than a chunk by itself is cut like ordinary text. Without these,
+a file of 1 MB with one long "column name" above many short rows would ask for gigabytes of memory.
