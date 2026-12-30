@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import config as C
 from app.api.schemas import AskRequest, AskResponse, DocumentInfo, SyncRequest
@@ -87,6 +87,12 @@ async def store_unavailable(request: Request, error: StoreError) -> JSONResponse
 async def llm_failed(request: Request, error: LLMError) -> JSONResponse:
     log.error("LLM failed on %s", request.url.path, exc_info=error)
     return JSONResponse(status_code=502, content={"detail": str(error)})  # 502: the service behind us
+
+
+@app.get("/", include_in_schema=False)  # not an endpoint of the API, so it is left off the docs page
+def home() -> RedirectResponse:
+    """The bare address has no page of its own: send a browser to the docs page instead of a 404."""
+    return RedirectResponse("/docs")
 
 
 @app.get("/health")

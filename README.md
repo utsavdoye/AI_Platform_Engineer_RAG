@@ -107,8 +107,8 @@ docker compose up -d opensearch
 uvicorn app.api.main:app --env-file .env --reload
 ```
 
-Either way the API is at http://localhost:8000 and its interactive docs page at
-http://localhost:8000/docs.
+Either way the API is at http://localhost:8000. Opening that address in a browser shows the
+interactive docs page (http://localhost:8000/docs), where every endpoint can be tried.
 
 ## Use it
 
@@ -138,6 +138,7 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 
 | Call | What it does |
 |---|---|
+| `GET /` | Sends a browser to the interactive docs page at `/docs` |
 | `GET /health` | Says the service is up and whether it can reach OpenSearch |
 | `POST /sync-drive` | Starts a sync in the background and answers 202 with a job id. New and changed files are indexed, unchanged ones skipped, deleted ones removed. Body `{"full": true}` rebuilds everything. `?wait=true` answers with the finished report instead |
 | `GET /sync-drive/{job_id}` | How a sync is going, and its final report |

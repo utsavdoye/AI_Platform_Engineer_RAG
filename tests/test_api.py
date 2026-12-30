@@ -332,6 +332,13 @@ def test_with_no_key_set_the_api_is_open(api):
     assert api.get("/documents").status_code == 200
 
 
+def test_the_base_address_opens_the_docs_page(api):
+    # someone who types only the address, with no path, would otherwise get {"detail": "Not Found"}
+    response = api.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"
+
+
 def test_a_request_addressed_to_another_host_name_is_refused(api):
     # a web page that points its own domain at 127.0.0.1 arrives with that domain in the Host header
     assert api.get("/documents", headers={"host": "evil.example"}).status_code == 400

@@ -4,7 +4,7 @@ An item is marked done once its checks have passed.
 
 | Item | Status | Checked by |
 |---|---|---|
-| M0 Foundation | Done | `pytest`, `ruff`, and `GET /health` on a running server |
+| M0 Foundation | Done | `pytest`, `ruff`, and `GET /health` on a running server. The base address opens the docs page (1 test in `tests/test_api.py`) |
 | FR-01 Google Drive connector | Done | 17 tests in `tests/test_gdrive.py` against a fake Drive at the HTTP level. Run on a real Drive folder through a service account on 30 Dec 2026: sub-folders, PDFs, text files and Google Docs |
 | FR-02 Text extraction and cleaning | Done | 29 tests in `tests/test_extract.py` and `tests/test_clean.py`, with real PDF and .docx bytes built in the tests |
 | FR-03 Chunking with metadata | Done | 32 tests in `tests/test_chunker.py`; the metadata fields are attached and tested with the sync pipeline (FR-06) |

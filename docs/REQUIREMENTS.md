@@ -132,6 +132,8 @@ deployment needs. Could = bonus.
 - **Secrets:** credentials and keys come from the environment or an ignored folder, never from git.
 - **Testable offline:** the unit tests need no Google account, no OpenSearch and no model download.
 - **Explainable:** no framework between the code and the pipeline. Every step is a plain function.
+- **Easy to try:** the base address opens the interactive docs page, where every endpoint can be run
+  from a browser.
 
 ## Business rules
 
