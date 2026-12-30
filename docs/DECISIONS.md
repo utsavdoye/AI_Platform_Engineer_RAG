@@ -170,3 +170,17 @@ characters is not used as a name, and naming stops once it has added 1,000,000 c
 document. Rows past a limit keep their own text, and so does a row that its names would make longer
 than a chunk. A row that is longer than a chunk by itself is cut like ordinary text. Without these,
 a file of 1 MB with one long "column name" above many short rows would ask for gigabytes of memory.
+
+**27. The web page is three plain files, served by the API itself.**
+Options: no page (the docs page and curl only), a page built with a framework such as React, or
+plain HTML, CSS and JavaScript.
+The brief asks for an API, so the page is an extra and must not get in its way. A framework would
+add a build step, a second set of dependencies and code the owner did not write. Three plain files
+need none of that, load nothing from another site and can be read from top to bottom.
+The page is a caller like any other. It holds no data and uses `/ask`, `/sync-drive`, `/documents`
+and `/health`. Answers, file names and excerpts come from documents and from the model, so the
+script writes them as text and never as HTML, and the page is served with a
+Content-Security-Policy that allows scripts and styles from the service only. Each of the two stops
+a script hidden in a document, so a mistake in one is still caught by the other. The API key, when
+one is set, is typed into the page and kept in memory only: anything in browser storage can be read
+by every script that ever runs on the page.

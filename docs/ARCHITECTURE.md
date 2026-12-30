@@ -10,7 +10,8 @@
 | `app/search/` | Store chunks and vectors, find the closest chunks, keep per-file sync state | OpenSearch |
 | `app/rag/` | Build the prompt, call the LLM, work out the sources, cache answers | The LLM endpoint |
 | `app/pipeline/` | Run one sync from start to finish, in the background, one at a time | The four folders above |
-| `app/api/` | HTTP endpoints, input checks, API key | `pipeline` and `rag` |
+| `app/api/` | HTTP endpoints, input checks, API key, and serving the web page | `pipeline` and `rag` |
+| `app/web/` | The web page: `index.html`, `styles.css`, `app.js` | The API, from the browser |
 | `app/config.py` | Every setting, read from the environment | - |
 | `app/filetypes.py` | The file types the pipeline reads, and their short names for filtering | - |
 
@@ -87,6 +88,8 @@ deleted and failed, and a list of per-file errors.
   `rag/llm.py` knows the LLM endpoint. Swapping one of them touches one file.
 - `processing/` is pure: text in, text out, no network. That is why it is the easiest part to test.
 - `api/` holds no pipeline logic. It checks input, calls one function, shapes the output.
+- `web/` is a caller of the API like any other. It holds no data: everything it shows comes from an
+  endpoint, and it can do nothing that curl could not.
 
 ## Failure scenarios
 

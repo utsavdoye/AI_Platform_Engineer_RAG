@@ -25,6 +25,8 @@ installed and tested. Limits and prices were read from the official pages on 202
   this assignment is meant to show.
 - **A second database.** Sync state lives in an OpenSearch index.
 - **Redis.** The answer cache is a small in-process dictionary. One API process does not need more.
+- **A front-end framework or a CSS library.** The web page is one HTML file, one stylesheet and one
+  script, with no build step and nothing fetched from another site (DECISIONS 27).
 - **Celery or a queue.** The sync job is an asyncio task. One job at a time does not need a broker.
 
 ## Limits that shaped the code

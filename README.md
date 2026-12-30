@@ -107,8 +107,9 @@ docker compose up -d opensearch
 uvicorn app.api.main:app --env-file .env --reload
 ```
 
-Either way the API is at http://localhost:8000. Opening that address in a browser shows the
-interactive docs page (http://localhost:8000/docs), where every endpoint can be tried.
+Either way the service is at http://localhost:8000. Opening that address in a browser shows a web
+page where you can ask questions, run a sync and see the indexed documents. The interactive API docs
+are at http://localhost:8000/docs.
 
 ## Use it
 
@@ -138,7 +139,7 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
 
 | Call | What it does |
 |---|---|
-| `GET /` | Sends a browser to the interactive docs page at `/docs` |
+| `GET /` | The web page: ask a question, run a sync, see the documents. Its files are under `/static/` |
 | `GET /health` | Says the service is up and whether it can reach OpenSearch |
 | `POST /sync-drive` | Starts a sync in the background and answers 202 with a job id. New and changed files are indexed, unchanged ones skipped, deleted ones removed. Body `{"full": true}` rebuilds everything. `?wait=true` answers with the finished report instead |
 | `GET /sync-drive/{job_id}` | How a sync is going, and its final report |
@@ -159,6 +160,7 @@ Status codes: 401 wrong or missing API key, 409 a sync is already running, 422 a
 | Guard against made-up answers | Weak matches never reach the LLM, and the LLM is told to say "not found" instead of guessing |
 | API key | Set `API_KEY` and every endpoint except `/health` needs it in an `X-API-Key` header |
 | Docker | One command starts OpenSearch and the API |
+| Web page | A page at the base address for asking, syncing and listing documents. Plain HTML, CSS and JavaScript, with nothing loaded from another site |
 
 ## Settings
 
@@ -202,6 +204,7 @@ app/
   pipeline/            sync.py runs one sync, jobs.py runs it in the background
   rag/                 answer.py builds the prompt and the sources, llm.py calls the LLM, cache.py
   api/                 main.py (endpoints), schemas.py (request and reply shapes), security.py (API key)
+  web/                 the web page: index.html, styles.css, app.js
 tests/                 one file per module, plus fakes.py with the stand-ins
 samples/               five made-up policy documents to try it with
 docs/                  requirements, architecture, decisions, sample queries
@@ -238,7 +241,8 @@ The defaults are meant for one machine. Before other people can reach the API:
   can keep one sync busy for a long time.
 - A document in the folder can contain text that tries to instruct the model. The prompt tells the
   model to treat excerpts as data, which lowers the risk but cannot remove it.
-- `/docs` stays open when an API key is set. It shows the shape of the API, not its data.
+- `/docs` and the web page stay open when an API key is set. They show the shape of the API, not its
+  data: the page has to be given the key before it can load anything.
 
 ## Docs
 
