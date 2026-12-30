@@ -1,6 +1,7 @@
 """FR-02: turning file bytes into text."""
 
 import io
+import time
 import tracemalloc
 import zipfile
 
@@ -149,6 +150,17 @@ def test_docx_table_is_read_row_by_row():
     table = "<w:tbl>" + row("Type", "Earned", "Sick") + row("Intern", "6", "4") + "</w:tbl>"
     ((_, text),) = extract(docx_with_body(p("Days of leave") + table + p("After the table.")), DOCX)
     assert text == "Days of leave\n\n| Type | Earned | Sick |\n| Intern | 6 | 4 |\n\nAfter the table."
+
+
+def test_a_docx_table_of_many_rows_is_read_in_one_pass():
+    # Adding each row to the text of the table so far copies the whole table once per row:
+    # these 40,000 rows took 11 seconds. The rows are collected and joined once instead.
+    row = "<w:tr><w:tc><w:p><w:r><w:t>" + "x" * 500 + "</w:t></w:r></w:p></w:tc></w:tr>"
+    data = docx_with_body("<w:tbl>" + row * 40_000 + "</w:tbl>")
+    started = time.perf_counter()
+    ((_, text),) = extract(data, DOCX)
+    assert time.perf_counter() - started < 5
+    assert text.count("\n") == 39_999
 
 
 def test_docx_with_an_odd_heading_style_name_is_read_as_plain_text():

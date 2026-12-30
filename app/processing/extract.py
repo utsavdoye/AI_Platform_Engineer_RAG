@@ -122,21 +122,23 @@ def _docx(data: bytes) -> str:
         raise ExtractionError("not a readable .docx file") from e
 
     paragraphs = []
-    in_table = False
+    table: list[str] = []  # the rows of the table being read
+
+    def end_table() -> None:
+        # Joined once here. Adding each row to the text so far copies the whole table per row.
+        if table:
+            paragraphs.append("\n".join(table))  # the rows of one table stay together
+            table.clear()
+
     for p in _blocks(root):
         if p.tag == f"{_W}tr":
             # A row becomes one line of a Markdown table, the form a Google Doc is exported in.
             # Cell by cell, "Intern 6 4" would lose which number belongs to which column.
             cells = [_docx_text(cell).replace("\n", " ") for cell in p.findall(f"{_W}tc")]
             if any(cells):
-                row = "| " + " | ".join(cells) + " |"
-                if in_table:
-                    paragraphs[-1] += "\n" + row  # the rows of one table stay together
-                else:
-                    paragraphs.append(row)
-                in_table = True
+                table.append("| " + " | ".join(cells) + " |")
             continue
-        in_table = False
+        end_table()
         text = _docx_text(p)
         if not text:
             continue
@@ -150,4 +152,5 @@ def _docx(data: bytes) -> str:
         elif p.find(f"{_W}pPr/{_W}numPr") is not None:
             text = "- " + text
         paragraphs.append(text)
+    end_table()
     return "\n\n".join(paragraphs)
