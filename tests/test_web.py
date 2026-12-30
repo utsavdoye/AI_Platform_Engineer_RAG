@@ -42,6 +42,15 @@ def test_the_page_has_no_script_or_style_written_into_the_html():
     assert not re.search(r"""(?:src|href)=["'](?:https?:)?//""", html)  # nothing from another site
 
 
+def test_the_stylesheet_loads_nothing():
+    # A font or picture named in the stylesheet would be fetched by the browser. The policy above
+    # blocks every address but the service's own, so the look would break without any error.
+    css = (WEB / "styles.css").read_text()
+
+    assert "url(" not in css
+    assert "@import" not in css
+
+
 @pytest.mark.parametrize(
     ("name", "kind"),
     [("app.js", "text/javascript"), ("styles.css", "text/css"), ("favicon.svg", "image/svg+xml")],
