@@ -3,11 +3,12 @@
 import asyncio
 import logging
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app import config as C
 from app.api.schemas import AskRequest, AskResponse, DocumentInfo, SyncRequest
@@ -30,6 +31,22 @@ app = FastAPI(
 # as if it were its own site. Such a request still carries the page's domain in its Host header,
 # so anything not addressed to one of our own names is answered with 400.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=C.ALLOWED_HOSTS)
+
+_WEB = Path(__file__).parent.parent / "web"  # the web page: one HTML file, one script, one stylesheet
+# the only files of the page that can be fetched, each with the type the browser is told it has
+_WEB_FILES = {"app.js": "text/javascript", "styles.css": "text/css", "favicon.svg": "image/svg+xml"}
+# What a browser may do on the page: load scripts and styles from this service only, and call this
+# API only. So even if text from a document ever reached the page as markup, a script in it would
+# not run and could not send anything to another site.
+_PAGE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",  # a file is only ever treated as the type named above
+    "Referrer-Policy": "no-referrer",  # a link to a file in Drive does not say where it was clicked
+    "Cache-Control": "no-cache",  # the browser asks again each time, so a new version shows at once
+}
 
 _MAX_BODY_BYTES = 64 * 1024  # the largest valid request, a 1000-character question with filters, is a few KB
 
@@ -89,10 +106,18 @@ async def llm_failed(request: Request, error: LLMError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(error)})  # 502: the service behind us
 
 
-@app.get("/", include_in_schema=False)  # not an endpoint of the API, so it is left off the docs page
-def home() -> RedirectResponse:
-    """The bare address has no page of its own: send a browser to the docs page instead of a 404."""
-    return RedirectResponse("/docs")
+@app.get("/", include_in_schema=False)  # the page is not an endpoint of the API, so it is left off /docs
+def home() -> FileResponse:
+    """The web page. It holds no data: it asks the endpoints below, like any other caller."""
+    return FileResponse(_WEB / "index.html", media_type="text/html", headers=_PAGE_HEADERS)
+
+
+@app.get("/static/{name}", include_in_schema=False)
+def page_file(name: str) -> FileResponse:
+    """One of the page's own files. The name is looked up in a fixed list, never used as a path."""
+    if name not in _WEB_FILES:
+        raise HTTPException(404, "Not Found")
+    return FileResponse(_WEB / name, media_type=_WEB_FILES[name], headers=_PAGE_HEADERS)
 
 
 @app.get("/health")

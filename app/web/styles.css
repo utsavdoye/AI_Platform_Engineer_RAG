@@ -1,0 +1,707 @@
+/* Colours and sizes live here as named values. The dark set below replaces them when the
+   computer is in dark mode, so no rule further down names a colour directly. */
+:root {
+  --bg: #faf5ff;
+  --fg: #1e1b4b;
+  --card: #ffffff;
+  --soft: #f3effc;
+  --quiet: #475569;
+  --line: #ddd6fe;
+  --primary: #7c3aed;
+  --primary-strong: #6d28d9;
+  --on-primary: #ffffff;
+  --accent: #0e7490;
+  --danger: #b91c1c;
+  --ok: #15803d;
+  --glow-a: rgba(124, 58, 237, 0.16);
+  --glow-b: rgba(8, 145, 178, 0.12);
+  --shadow: 0 1px 2px rgba(30, 27, 75, 0.06), 0 10px 28px rgba(30, 27, 75, 0.07);
+  --radius: 14px;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0b1a;
+    --fg: #ede9fe;
+    --card: #17142b;
+    --soft: #211d3b;
+    --quiet: #b4b0d0;
+    --line: #342d5a;
+    --primary: #a78bfa;
+    --primary-strong: #c4b5fd;
+    --on-primary: #1e1b4b;
+    --accent: #67e8f9;
+    --danger: #fca5a5;
+    --ok: #86efac;
+    --glow-a: rgba(124, 58, 237, 0.3);
+    --glow-b: rgba(8, 145, 178, 0.2);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 34px rgba(0, 0, 0, 0.35);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* an element switched off with the "hidden" attribute stays off, whatever its class says */
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--fg);
+  background:
+    radial-gradient(60rem 26rem at 10% -8rem, var(--glow-a), transparent 65%),
+    radial-gradient(48rem 24rem at 100% -6rem, var(--glow-b), transparent 65%),
+    var(--bg);
+  background-repeat: no-repeat;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* ---- top bar ---- */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.brand,
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logo {
+  width: 2rem;
+  height: 2rem;
+}
+
+.brand-name {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--quiet);
+}
+
+.pill[data-state="up"] .dot {
+  background: var(--ok);
+}
+
+.pill[data-state="down"] .dot {
+  background: var(--danger);
+}
+
+.top-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  color: var(--primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.top-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- layout ---- */
+
+.wrap {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+  display: grid;
+  gap: 1.25rem;
+}
+
+.hero {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+h1 em {
+  font-style: normal;
+  color: var(--primary);
+}
+
+.lead {
+  max-width: 38rem;
+  color: var(--quiet);
+  font-size: 1.0625rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.grid {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (min-width: 54rem) {
+  .grid {
+    grid-template-columns: 1.15fr 1fr;
+  }
+}
+
+/* ---- form parts ---- */
+
+.label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.label.small {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+textarea,
+select,
+input[type="password"] {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  transition: border-color 0.15s ease;
+}
+
+textarea {
+  display: block;
+  min-height: 4.25rem;
+  resize: vertical;
+}
+
+textarea::placeholder {
+  color: var(--quiet);
+  opacity: 0.8;
+}
+
+textarea:hover,
+select:hover,
+input[type="password"]:hover {
+  border-color: var(--primary);
+}
+
+.ask-row,
+.key-row,
+.sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.ask-row {
+  justify-content: space-between;
+}
+
+.field {
+  min-width: 11rem;
+}
+
+.field.grow {
+  flex: 1;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.button:hover {
+  border-color: var(--primary);
+}
+
+.button:active {
+  transform: scale(0.98);
+}
+
+.button.primary {
+  min-width: 7.5rem;
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.button.primary:hover {
+  background: var(--primary-strong);
+}
+
+.button.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--primary);
+}
+
+.button.ghost:hover {
+  background: var(--soft);
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--primary);
+}
+
+.hint {
+  margin-top: 0.6rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.meta {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.meta[data-state="completed"] {
+  color: var(--ok);
+}
+
+.meta[data-state="failed"] {
+  color: var(--danger);
+}
+
+.error {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--danger);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--danger);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+/* a thin moving line along the top of the question box while an answer is on its way */
+.ask.busy::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: sweep 1.1s linear infinite;
+}
+
+@keyframes sweep {
+  from {
+    background-position: -50% 0;
+  }
+  to {
+    background-position: 150% 0;
+  }
+}
+
+/* ---- the answer ---- */
+
+.answer {
+  animation: rise 0.22s ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+#answer-title:focus {
+  outline: none;
+}
+
+.answer-text {
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cite {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin: 0 0.05rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--primary);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.1em;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+/* the badge is small, so the area that reacts to a finger is made larger than what is drawn */
+.cite::after {
+  content: "";
+  position: absolute;
+  inset: -0.6rem;
+}
+
+.cite:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.cite.still {
+  margin: 0;
+  cursor: inherit;
+}
+
+.cite.still::after {
+  content: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 0.875rem;
+}
+
+.file {
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+a.file {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a.file:hover {
+  text-decoration: underline;
+}
+
+.excerpt {
+  margin-top: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.excerpt.cited {
+  border-color: var(--primary);
+}
+
+.excerpt summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.excerpt summary::-webkit-details-marker {
+  display: none;
+}
+
+/* a small arrow that turns when the excerpt is open */
+.excerpt summary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 2px solid var(--quiet);
+  border-bottom: 2px solid var(--quiet);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.excerpt[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.excerpt-file {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.excerpt-where {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.tag {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.excerpt-text {
+  padding: 0 0.85rem 0.85rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- documents and sync ---- */
+
+.count {
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--quiet);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.count:empty {
+  display: none;
+}
+
+.docs {
+  max-height: 30rem;
+  overflow: auto;
+}
+
+.doc {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.doc:first-child {
+  border-top: 0;
+}
+
+.doc-facts {
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0.55rem 0.5rem;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.stat dt {
+  font-size: 0.75rem;
+  color: var(--quiet);
+}
+
+.stat dd {
+  font-family: var(--mono);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#sync-report {
+  margin-top: 1rem;
+}
+
+.problems {
+  margin-top: 0.6rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.problems li {
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.problems strong {
+  color: var(--fg);
+}
+
+.foot {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem 2.5rem;
+  font-size: 0.8125rem;
+  color: var(--quiet);
+}
+
+/* people who ask their computer for less motion get none of the movement above */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
