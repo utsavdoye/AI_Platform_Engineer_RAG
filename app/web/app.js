@@ -192,7 +192,10 @@ function showAnswer(reply, seconds) {
   $("answer-text").replaceChildren(...nodes);
   $("answer-meta").textContent = `${seconds.toFixed(1)} s${reply.cached ? " · from the cache" : ""}`;
 
-  const idOf = new Map(reply.excerpts.map((e) => [e.file_name, e.doc_id]));
+  // a source is linked through an excerpt the answer cites, so that of two files with the same
+  // name the link opens the one the answer came from
+  const citedOnes = reply.excerpts.filter((e) => cited.has(e.number));
+  const idOf = new Map(citedOnes.map((e) => [e.file_name, e.doc_id]));
   const sources = reply.sources.map((name) => {
     const chip = el("li", "chip");
     chip.append(fileName(name, idOf.get(name)));
