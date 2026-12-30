@@ -486,7 +486,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**230 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**231 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it
@@ -596,7 +596,8 @@ The ones worth remembering, because each teaches something:
 Each fix came with a test that fails on the old code and passes on the new.
 
 **The review was repeated for the code added afterwards** (tables and excluded folders). It found
-four more issues, one medium and three low. All four are fixed the same way, test first:
+four more issues, and the check of those four fixes found a fifth: two medium and three low. All
+five are fixed the same way, test first:
 
 - **Column names copied into every row.** Each table row carries the names of its columns. A file
   with one enormous "column name" above many short rows would have grown from 1 MB on disk into
@@ -609,6 +610,10 @@ four more issues, one medium and three low. All four are fixed the same way, tes
 - **A slow way to build a string.** Each row of a Word table was added to the text of the table so
   far, which copies the whole table once per row: 80,000 rows took 50 seconds. The rows are now
   collected and joined once, which takes 0.3 seconds.
+- **A table of empty rows.** A row with nothing in it became a piece with no words. The chunker
+  counts words to know when a chunk is full, so it never closed the chunk and recounted every
+  earlier piece for each new one: an 80 KB file of such rows took 28 seconds, and the time grew
+  with the square of the file. Empty rows are now left out: 0.04 seconds.
 
 ### Known limits
 
