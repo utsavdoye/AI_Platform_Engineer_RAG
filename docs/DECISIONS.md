@@ -184,3 +184,14 @@ Content-Security-Policy that allows scripts and styles from the service only. Ea
 a script hidden in a document, so a mistake in one is still caught by the other. The API key, when
 one is set, is typed into the page and kept in memory only: anything in browser storage can be read
 by every script that ever runs on the page.
+
+**28. The page looks like a marked-up document, not like a chat app.**
+Options: the usual look of an AI product (dark purple, glowing gradients, rounded cards), a plain
+unstyled page, or a look taken from what the service does.
+The service finds text and shows where an answer came from, which is what a person does with a
+highlighter on a printout. So the page uses ink, paper and one highlighter yellow, and the yellow
+has one job: it marks the citation numbers and the excerpt a number points to. Words from the
+documents are set in a serif and the page's own words in the system font, so the two are never
+mixed up. The layout is the familiar one for this kind of tool, a side panel for the index and a
+work area for asking, because a reviewer should not have to learn where things are. Fonts come
+from the computer itself, which keeps the rule of decision 27: nothing is loaded from another site.

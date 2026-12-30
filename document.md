@@ -502,6 +502,20 @@ What happens when you press **Sync now**: the script sends `POST /sync-drive`, g
 away (the async pipeline above), and then asks `GET /sync-drive/{id}` once a second until the job is
 done. That is why the counters move while the sync runs.
 
+While the answer is on its way, the page already shows your question as a heading, grey lines
+where the text will be, and a count of the seconds. The first question after a restart takes
+longer (the models are loading), and a page that shows nothing for 15 seconds looks broken.
+
+**How it looks, and why.** The page has two parts. The dark panel on the left is the state of the
+index: is the search index up, the sync button and its report, the list of documents. The light
+area is for asking. There are only three colours: ink, paper and one highlighter yellow. The
+yellow is used for one job, pointing at evidence: the numbers in the answer are marked with it,
+and when you press a number the excerpt it points to is marked line by line, the way you would
+run a highlighter over a printout. There are also two typefaces with one rule: the page's own
+words (buttons, labels) are in the plain system font, and words that come from the documents (the
+answer and the excerpts) are in a serif, like text in a book. So you can always tell who is
+speaking. No font or picture is downloaded for this: the fonts are ones the computer already has.
+
 There is no React and no build step, for the same reason there is no LangChain: three plain files
 can be read from top to bottom. The page also has no powers of its own. It can do nothing that curl
 could not, and if `API_KEY` is set it has to be given the key like every other caller.
@@ -514,7 +528,7 @@ could not, and if `API_KEY` is set it has to be given the key like every other c
 
 ## 11. How we know it works
 
-**245 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**246 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it
@@ -790,7 +804,7 @@ be reached. Docker uses this endpoint to decide whether the container is healthy
 
 **Why is the web page plain JavaScript and not React?**
 It is one screen with four calls to the API. A framework would add a build step and hundreds of
-dependencies to do what about 300 lines do. The page also loads nothing from another site, so it
+dependencies to do what a few hundred lines do. The page also loads nothing from another site, so it
 works offline and there is no outside code to trust.
 
 **A document contains `<script>alert(1)</script>`. What happens when it shows up in an answer?**
