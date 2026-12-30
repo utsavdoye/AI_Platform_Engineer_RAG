@@ -188,6 +188,15 @@ def test_a_row_that_naming_would_push_over_the_chunk_size_keeps_its_own_text():
     assert chunks[-1].text == row
 
 
+def test_table_rows_with_nothing_in_them_are_left_out():
+    # A line of just "|" is a row of one empty cell. Under a header with no name it is named to an
+    # empty string. A piece with no words never fills a chunk, so the chunker went on recounting
+    # every piece before it: time grew with the square of the number of such lines.
+    text = "Days of leave.\n\n" + "|\n" * 300 + "\nAfter the table."
+    (chunk,) = chunk_pages([(None, text)])
+    assert chunk.text.splitlines() == ["Days of leave.", "|", "After the table."]
+
+
 def test_number_rows_of_a_pdf_table_keep_their_lines_and_are_not_headings():
     # pypdf gives a table as one line per row. "G7, Tier 2 6400 1450" is short and capitalised, so
     # it passed for a heading: the table was cut off from its column header, and the text after

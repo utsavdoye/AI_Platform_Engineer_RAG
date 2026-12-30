@@ -27,7 +27,7 @@ class Chunk:
 
 @dataclass
 class _Unit:
-    """The smallest piece we never cut: a sentence or a heading."""
+    """The smallest piece we never cut: a sentence, a heading or a table row. Never empty."""
 
     text: str
     page: int | None
@@ -164,6 +164,11 @@ def _units(pages: list[Page]) -> list[_Unit]:
                     if len(named.split()) <= C.CHUNK_MAX_WORDS:  # else the names make it too long
                         added += len(named) - len(line)
                         line = named
+                if not line:
+                    # Empty cells under columns with no name: nothing is left of the row. It is
+                    # left out, because chunk_pages counts words to know when a chunk is full and
+                    # a piece with no words would never fill one.
+                    continue
                 units.append(_Unit(line, page, section, new_line=True))
             elif heading:
                 close(paragraph, page)
