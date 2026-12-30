@@ -12,124 +12,122 @@
 <body>
   <a class="skip" href="#question">Skip to the question box</a>
 
-  <header class="top">
-    <div class="brand">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-        <defs>
-          <linearGradient id="logo-fill" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#7c3aed"/>
-            <stop offset="1" stop-color="#0891b2"/>
-          </linearGradient>
-        </defs>
-        <rect width="32" height="32" rx="8" fill="url(#logo-fill)"/>
-        <path d="M10 8h8l4 4v12H10z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M13 16h6M13 20h4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-      <span class="brand-name">Drive RAG</span>
-    </div>
-    <div class="top-right">
-      <p id="health" class="pill" role="status">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="health-text">Checking the service</span>
-      </p>
-      <a class="top-link" href="/docs">API docs</a>
-    </div>
+  <header class="top side">
+    <h1 class="brand">Drive <span class="brand-mark">RAG</span></h1>
+    <a class="top-link" href="/docs">API docs</a>
   </header>
 
-  <main class="wrap">
-    <section class="hero" aria-labelledby="hero-title">
-      <h1 id="hero-title">Ask your <em>documents</em></h1>
-      <p class="lead">Answers come only from the files in your Google Drive folder, and every statement names its source.</p>
-
-      <form id="ask-form" class="card ask" novalidate>
-        <label class="label" for="question">Your question</label>
+  <div class="work">
+    <main>
+      <form id="ask-form" class="composer" novalidate>
+        <label class="composer-label" for="question">Ask the documents</label>
         <textarea id="question" name="question" rows="2" maxlength="1000"
           placeholder="For example: What is our refund policy?"></textarea>
-        <div class="ask-row">
-          <div class="field">
-            <label class="label small" for="file-type">Search in</label>
-            <select id="file-type" name="file-type">
-              <option value="">All documents</option>
-              <option value="pdf">PDFs</option>
-              <option value="gdoc">Google Docs</option>
-              <option value="docx">Word files</option>
-              <option value="txt">Text files</option>
-              <option value="md">Markdown files</option>
-            </select>
+        <div class="composer-bar">
+          <div class="scope">
+            <label for="file-type">Search in</label>
+            <span class="select">
+              <select id="file-type" name="file-type">
+                <option value="">All documents</option>
+                <option value="pdf">PDFs</option>
+                <option value="gdoc">Google Docs</option>
+                <option value="docx">Word files</option>
+                <option value="txt">Text files</option>
+                <option value="md">Markdown files</option>
+              </select>
+            </span>
           </div>
-          <button id="ask-button" class="button primary" type="submit" data-idle="Ask" data-busy="Thinking">Ask</button>
+          <p class="keys">Enter to ask, Shift + Enter for a new line</p>
+          <button id="ask-button" class="button" type="submit" data-idle="Ask" data-busy="Asking">Ask</button>
         </div>
-        <p class="hint">Press Enter to ask. Shift + Enter starts a new line.</p>
-        <p id="ask-error" class="error" role="alert" hidden></p>
       </form>
-    </section>
+      <p id="ask-error" class="error" role="alert" hidden></p>
 
-    <section id="key-card" class="card" aria-labelledby="key-title" hidden>
-      <h2 id="key-title">This server needs an API key</h2>
-      <form id="key-form" class="key-row">
-        <div class="field grow">
-          <label class="label small" for="api-key">API key</label>
-          <input id="api-key" name="api-key" type="password" autocomplete="off" required>
-        </div>
-        <button class="button" type="submit">Use this key</button>
-      </form>
-      <p class="hint">The key stays in this tab's memory only. Reloading the page forgets it.</p>
-    </section>
-
-    <section id="answer" class="card answer" aria-labelledby="answer-title" hidden>
-      <div class="card-head">
-        <h2 id="answer-title" tabindex="-1">Answer</h2>
-        <p id="answer-meta" class="meta"></p>
-      </div>
-      <p id="answer-text" class="answer-text"></p>
-
-      <h3>Sources</h3>
-      <ul id="sources" class="chips"></ul>
-      <p id="no-sources" class="hint" hidden>No file is cited: the documents do not hold this answer.</p>
-
-      <div id="excerpts-block">
-        <h3>What the model was shown</h3>
-        <p class="hint">The numbers in the answer point to these excerpts. Open one to check it.</p>
-        <div id="excerpts"></div>
-      </div>
-    </section>
-
-    <div class="grid">
-      <section class="card" aria-labelledby="docs-title">
-        <div class="card-head">
-          <h2 id="docs-title">Documents <span id="docs-count" class="count"></span></h2>
-          <button id="docs-refresh" class="button ghost" type="button">Refresh</button>
-        </div>
-        <p id="docs-error" class="error" role="alert" hidden></p>
-        <p id="docs-empty" class="hint" hidden>Nothing is indexed yet. Run a sync to read the Drive folder.</p>
-        <ul id="docs" class="docs"></ul>
+      <section id="key-card" class="panel" aria-labelledby="key-title" hidden>
+        <h2 id="key-title">This server needs an API key</h2>
+        <form id="key-form" class="key-row">
+          <div class="field">
+            <label for="api-key">API key</label>
+            <input id="api-key" name="api-key" type="password" autocomplete="off" required>
+          </div>
+          <button class="button" type="submit">Use this key</button>
+        </form>
+        <p class="note">The key stays in this tab's memory only. Reloading the page forgets it.</p>
       </section>
 
-      <section class="card" aria-labelledby="sync-title">
-        <div class="card-head">
-          <h2 id="sync-title">Drive sync</h2>
-        </div>
-        <p class="hint">Reads the folder and indexes what is new or changed. Files that did not change are skipped.</p>
-        <div class="sync-row">
-          <button id="sync-button" class="button primary" type="button" data-idle="Sync now" data-busy="Syncing">Sync now</button>
-          <label class="check" for="full">
-            <input id="full" name="full" type="checkbox">
-            Rebuild everything
-          </label>
-        </div>
-        <p id="sync-error" class="error" role="alert" hidden></p>
-        <div id="sync-report" aria-live="polite" hidden>
-          <p id="sync-status" class="meta"></p>
-          <dl id="sync-stats" class="stats"></dl>
-          <p id="sync-folders" class="hint" hidden></p>
-          <ul id="sync-errors" class="problems"></ul>
-        </div>
+      <section id="intro" class="intro" aria-labelledby="intro-title">
+        <h2 id="intro-title">How to read an answer</h2>
+        <p>The reply is written only from text found in the Drive folder. A number such as
+          <span class="cite still">1</span> marks where a statement came from: select it to read that
+          excerpt. When the files do not hold the answer, the reply says so instead of guessing.</p>
       </section>
-    </div>
-  </main>
 
-  <footer class="foot">
-    <p>A FastAPI service: Google Drive, OpenSearch and a local language model. This page uses the same API as any other caller.</p>
-  </footer>
+      <article id="answer" class="answer" aria-labelledby="answer-title" hidden>
+        <h2 id="answer-title" tabindex="-1"></h2>
+
+        <div id="answer-wait" class="wait" role="status" hidden>
+          <p class="note">Looking through the documents <span id="wait-seconds" aria-hidden="true"></span></p>
+          <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p id="wait-note" class="note" hidden>The first question after a restart takes longer while the models load.</p>
+        </div>
+
+        <div id="answer-body" hidden>
+          <p id="answer-text" class="answer-text"></p>
+          <p id="answer-meta" class="meta"></p>
+
+          <h3>Sources</h3>
+          <ul id="sources" class="sources"></ul>
+          <p id="no-sources" class="note" hidden>No file is cited: the documents do not hold this answer.</p>
+
+          <div id="excerpts-block">
+            <h3>What the model was shown</h3>
+            <p class="note">The numbers in the answer point to these excerpts.</p>
+            <div id="excerpts" class="excerpts"></div>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="foot">
+      <p>A FastAPI service: Google Drive, OpenSearch and a local language model. This page uses the same API as any other caller.</p>
+    </footer>
+  </div>
+
+  <aside class="rail side" aria-label="The index">
+    <p id="health" class="status" role="status">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="health-text">Checking the service</span>
+    </p>
+
+    <section class="rail-section" aria-labelledby="sync-title">
+      <h2 id="sync-title">Drive sync</h2>
+      <p class="note">Reads the folder and indexes what is new or changed. Files that did not change are skipped.</p>
+      <div class="sync-row">
+        <button id="sync-button" class="button" type="button" data-idle="Sync now" data-busy="Syncing">Sync now</button>
+        <label class="check" for="full">
+          <input id="full" name="full" type="checkbox">
+          Rebuild everything
+        </label>
+      </div>
+      <p id="sync-error" class="error" role="alert" hidden></p>
+      <div id="sync-report" aria-live="polite" hidden>
+        <p id="sync-status" class="sync-status"></p>
+        <dl id="sync-stats" class="stats"></dl>
+        <p id="sync-folders" class="note" hidden></p>
+        <h3 id="sync-errors-title" hidden>Could not be read</h3>
+        <ul id="sync-errors" class="problems"></ul>
+      </div>
+    </section>
+
+    <section class="rail-section" aria-labelledby="docs-title">
+      <div class="rail-head">
+        <h2 id="docs-title">Documents <span id="docs-count" class="count"></span></h2>
+        <button id="docs-refresh" class="button quiet small" type="button">Refresh</button>
+      </div>
+      <p id="docs-error" class="error" role="alert" hidden></p>
+      <p id="docs-empty" class="note" hidden>Nothing is indexed yet. Run a sync to read the Drive folder.</p>
+      <ul id="docs" class="docs"></ul>
+    </section>
+  </aside>
 </body>
 </html>

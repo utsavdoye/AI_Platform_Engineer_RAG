@@ -155,17 +155,36 @@ async function ask(event) {
   const type = $("file-type").value;
 
   setBusy(button, true);
-  $("ask-form").classList.add("busy");
   const started = performance.now();
+  const clock = showWaiting(query, started);
   try {
     const reply = await api("/ask", type ? { query, filters: { file_type: type } } : { query });
     showAnswer(reply, (performance.now() - started) / 1000);
   } catch (error) {
+    hide($("answer"));
     show($("ask-error"), error.message);
   } finally {
+    clearInterval(clock);
     setBusy(button, false);
-    $("ask-form").classList.remove("busy");
   }
+}
+
+// While the answer is on its way the question is already shown as its heading, with grey lines
+// where the text will be and a count of the seconds. A slow first answer then does not look like
+// a page that has stopped working.
+function showWaiting(query, started) {
+  hide($("intro"));
+  hide($("answer-body"));
+  hide($("wait-note"));
+  $("answer-title").textContent = query;
+  $("wait-seconds").textContent = "";
+  show($("answer-wait"));
+  show($("answer"));
+  return setInterval(() => {
+    const seconds = Math.round((performance.now() - started) / 1000);
+    $("wait-seconds").textContent = `${seconds} s`;
+    if (seconds >= 6) show($("wait-note"));
+  }, 1000);
 }
 
 function showAnswer(reply, seconds) {
@@ -174,20 +193,46 @@ function showAnswer(reply, seconds) {
 
   // The answer names its sources as [1], [2]. Each number that matches an excerpt becomes a
   // button that opens it; the rest of the answer stays plain text.
+  const isNumber = (piece) => /^\[\d+\]$/.test(piece || "");
   const pieces = reply.answer.split(/(\[\d+\])/).filter(Boolean);
-  const nodes = pieces.map((piece, i) => {
-    const number = /^\[\d+\]$/.test(piece) ? Number(piece.slice(1, -1)) : null;
-    if (number === null || !numbers.has(number)) {
-      // a space that cannot break keeps a number on the same line as the words it belongs to
-      const beforeNumber = /^\[\d+\]$/.test(pieces[i + 1] || "");
-      return document.createTextNode(beforeNumber ? piece.replace(/ $/, "\u00a0") : piece);
+  const nodes = [];
+  let keep = null; // a number and the word before it, held together so no line starts with a number
+  pieces.forEach((words, i) => {
+    let piece = words;
+    if (isNumber(piece)) {
+      const number = Number(piece.slice(1, -1));
+      let node = document.createTextNode(piece); // a number that matches no excerpt stays as written
+      if (numbers.has(number)) {
+        cited.add(number);
+        node = el("button", "cite", String(number));
+        node.type = "button";
+        node.setAttribute("aria-label", `Open excerpt ${number}`);
+        node.addEventListener("click", () => openExcerpt(number));
+      }
+      if (keep) keep.append(node);
+      else nodes.push(node);
+      return;
     }
-    cited.add(number);
-    const button = el("button", "cite", String(number));
-    button.type = "button";
-    button.setAttribute("aria-label", `Open excerpt ${number}`);
-    button.addEventListener("click", () => openExcerpt(number));
-    return button;
+    if (keep && !piece.trim() && isNumber(pieces[i + 1])) {
+      keep.append("\u202f"); // only a space between two numbers: they stay together
+      return;
+    }
+    const mark = keep && piece.match(/^[.,;:!?)]+/); // a full stop right after a number stays with it
+    if (mark) {
+      keep.append(mark[0]);
+      piece = piece.slice(mark[0].length);
+    }
+    const text = piece.replace(/\s+$/, "");
+    const cut = text.search(/\S*$/); // where the last word starts
+    const lastWord = text.slice(cut);
+    if (!isNumber(pieces[i + 1]) || lastWord.length > 24) {
+      keep = null;
+      nodes.push(document.createTextNode(piece));
+      return;
+    }
+    // the words before a number: the last one moves into a span that cannot be split over two lines
+    keep = el("span", "keep", lastWord + (text.length < piece.length ? "\u202f" : ""));
+    nodes.push(document.createTextNode(text.slice(0, cut)), keep);
   });
   $("answer-text").replaceChildren(...nodes);
   $("answer-meta").textContent = `${seconds.toFixed(1)} s${reply.cached ? " · from the cache" : ""}`;
@@ -207,6 +252,9 @@ function showAnswer(reply, seconds) {
   $("excerpts").replaceChildren(...reply.excerpts.map((e) => excerptBox(e, cited.has(e.number))));
   $("excerpts-block").hidden = reply.excerpts.length === 0;
 
+  hide($("intro"));
+  hide($("answer-wait"));
+  show($("answer-body"));
   show($("answer"));
   $("answer-title").focus(); // moves a screen reader, and the view, to the new answer
 }
@@ -217,23 +265,33 @@ function excerptBox(excerpt, cited) {
     excerpt.page === null ? "" : `page ${excerpt.page}`,
     `match ${excerpt.score.toFixed(2)}`,
   ];
-  const summary = el("summary");
-  summary.append(
-    el("span", "cite still", String(excerpt.number)),
+  const head = el("span", "excerpt-head");
+  head.append(
     el("span", "excerpt-file", excerpt.file_name),
     el("span", "excerpt-where", where.filter(Boolean).join(" · ")),
   );
+  const summary = el("summary");
+  summary.append(el("span", "cite still", String(excerpt.number)), head);
   if (cited) summary.append(el("span", "tag", "cited"));
+
+  // the text sits in a span of its own so the highlighter can follow its lines
+  const text = el("p", "excerpt-text");
+  text.append(el("span", "", excerpt.text));
 
   const box = el("details", cited ? "excerpt cited" : "excerpt");
   box.id = `excerpt-${excerpt.number}`;
-  box.append(summary, el("p", "excerpt-text", excerpt.text));
+  box.open = cited; // what the answer rests on is open from the start, the rest is one click away
+  box.append(summary, text);
   return box;
 }
 
 function openExcerpt(number) {
   const box = $(`excerpt-${number}`);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // only the excerpt the pressed number points to is marked with the highlighter
+  for (const other of document.querySelectorAll(".excerpt.active")) other.classList.remove("active");
+  void box.offsetWidth; // lets the highlighter run again when the same number is pressed twice
+  box.classList.add("active");
   box.open = true;
   box.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
   box.querySelector("summary").focus({ preventScroll: true });
@@ -281,6 +339,7 @@ function showJob(job) {
   ];
   const boxes = counts.map(([label, value]) => {
     const box = el("div", "stat");
+    if (label === "Failed" && value > 0) box.dataset.warn = ""; // shown in the warning colour
     box.append(el("dt", "", label), el("dd", "", String(value)));
     return box;
   });
@@ -295,6 +354,7 @@ function showJob(job) {
     return row;
   });
   $("sync-errors").replaceChildren(...problems);
+  $("sync-errors-title").hidden = problems.length === 0;
   show($("sync-report"));
 }
 

@@ -1,45 +1,80 @@
-/* Colours and sizes live here as named values. The dark set below replaces them when the
-   computer is in dark mode, so no rule further down names a colour directly. */
+/* The look of the page: ink, paper and one highlighter colour.
+
+   Every colour and size is named once in the first block. The block after it swaps the colours
+   when the computer is in dark mode, so no rule further down names a colour directly. */
 :root {
-  --bg: #faf5ff;
-  --fg: #1e1b4b;
-  --card: #ffffff;
-  --soft: #f3effc;
-  --quiet: #475569;
-  --line: #ddd6fe;
-  --primary: #7c3aed;
-  --primary-strong: #6d28d9;
-  --on-primary: #ffffff;
-  --accent: #0e7490;
-  --danger: #b91c1c;
-  --ok: #15803d;
-  --glow-a: rgba(124, 58, 237, 0.16);
-  --glow-b: rgba(8, 145, 178, 0.12);
-  --shadow: 0 1px 2px rgba(30, 27, 75, 0.06), 0 10px 28px rgba(30, 27, 75, 0.07);
-  --radius: 14px;
-  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light dark;
+
+  /* two voices: the interface speaks in the system's own sans, and words that come from the
+     documents (the answer and the excerpts) are set in a reading serif */
+  --sans: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+
+  /* the work area: paper */
+  --paper: #f9f8f5;
+  --field: #fffefb;
+  --ink: #191816;
+  --edge: #191816; /* the outline of the question box */
+  --quiet: #5f5b53;
+  --line: #d9d5cb;
+  --danger: #a3261c;
+  --ok: #1b6a38;
+
+  /* the highlighter: it marks citations, the excerpt a citation points to, and whatever is
+     under the mouse */
+  --mark: #ffe14a;
+  --on-mark: #191816;
+  --mark-soft: #fff0a3;
+
+  /* the side panel: ink */
+  --side: #191816;
+  --side-field: #23221f;
+  --side-ink: #f2efe7;
+  --side-quiet: #aaa599;
+  --side-line: #3a3832;
+  --side-danger: #ff9a8b;
+  --side-ok: #7fd99a;
+
+  --rail: clamp(19rem, 26vw, 23rem);
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d0b1a;
-    --fg: #ede9fe;
-    --card: #17142b;
-    --soft: #211d3b;
-    --quiet: #b4b0d0;
-    --line: #342d5a;
-    --primary: #a78bfa;
-    --primary-strong: #c4b5fd;
-    --on-primary: #1e1b4b;
-    --accent: #67e8f9;
-    --danger: #fca5a5;
-    --ok: #86efac;
-    --glow-a: rgba(124, 58, 237, 0.3);
-    --glow-b: rgba(8, 145, 178, 0.2);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 34px rgba(0, 0, 0, 0.35);
+    --paper: #161513;
+    --field: #1d1c19;
+    --ink: #f0ede5;
+    --edge: #7d796f;
+    --quiet: #a9a498;
+    --line: #32302b;
+    --danger: #ff9a8b;
+    --ok: #7fd99a;
+    --mark-soft: #4d430f;
+    --side: #0c0b0a;
+    --side-field: #161513;
+    --side-ink: #f0ede5;
+    --side-quiet: #9d988c;
+    --side-line: #282622;
   }
 }
+
+/* Inside the side panel the same names hold the panel's colours, so a button or an error box
+   needs no second set of rules to sit on the dark ground. */
+.side {
+  --paper: var(--side);
+  --field: var(--side-field);
+  --ink: var(--side-ink);
+  --quiet: var(--side-quiet);
+  --line: var(--side-line);
+  --danger: var(--side-danger);
+  --ok: var(--side-ok);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: dark; /* the browser's own parts in here, such as the scrollbar, go dark too */
+}
+
+/* ---- base ---- */
 
 *,
 *::before,
@@ -47,7 +82,6 @@
   box-sizing: border-box;
 }
 
-/* an element switched off with the "hidden" attribute stays off, whatever its class says */
 [hidden] {
   display: none !important;
 }
@@ -58,16 +92,10 @@ html {
 
 body {
   margin: 0;
-  min-height: 100vh;
-  font-family: var(--sans);
-  font-size: 1rem;
-  line-height: 1.6;
-  color: var(--fg);
-  background:
-    radial-gradient(60rem 26rem at 10% -8rem, var(--glow-a), transparent 65%),
-    radial-gradient(48rem 24rem at 100% -6rem, var(--glow-b), transparent 65%),
-    var(--bg);
-  background-repeat: no-repeat;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -85,67 +113,641 @@ ul {
   list-style: none;
 }
 
+/* selecting text with the mouse marks it with the same highlighter */
+::selection {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 6px;
+}
+
+a {
+  border-radius: 2px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--quiet);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition:
+    background-color 140ms,
+    box-shadow 140ms,
+    color 140ms;
+}
+
+a:hover {
+  background: var(--mark);
+  box-shadow: 0 0 0 0.12em var(--mark);
+  color: var(--on-mark);
+  text-decoration-color: transparent;
 }
 
 .skip {
   position: absolute;
-  left: 1rem;
   top: -4rem;
-  padding: 0.6rem 1rem;
-  border-radius: 10px;
-  background: var(--primary);
-  color: var(--on-primary);
+  left: 0.75rem;
+  z-index: 2;
+  padding: 0.7rem 0.9rem;
+  border-radius: 6px;
+  background: var(--mark);
+  color: var(--on-mark);
   font-weight: 600;
 }
 
 .skip:focus {
-  top: 1rem;
+  top: 0.75rem;
 }
 
-/* ---- top bar ---- */
+.note {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* ---- the frame: a side panel for the index, and the work area beside it ---- */
 
 .top {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 1rem;
+  gap: 1rem;
+  min-height: 4rem;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--line);
 }
 
-.brand,
-.top-right {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.logo {
-  width: 2rem;
-  height: 2rem;
-}
-
-.brand-name {
-  font-weight: 700;
+.brand {
+  font: 700 1.0625rem/1 var(--sans);
   letter-spacing: -0.01em;
 }
 
-.pill {
+.brand-mark {
+  margin-left: 0.1em;
+  padding: 0.14em 0.34em;
+  border-radius: 3px;
+  background: var(--mark);
+  color: var(--on-mark);
+}
+
+.top-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem var(--gutter) 2rem;
+}
+
+main,
+.foot {
+  width: 100%;
+  max-width: 45rem;
+  margin-inline: auto;
+}
+
+main {
+  flex: 1;
+}
+
+.rail {
+  padding: 0 1.5rem 2.5rem;
+  font-size: 0.9375rem;
+}
+
+/* On a wide screen the panel stays in place on the left while the work area scrolls. On a narrow
+   one the three parts simply follow each other: name, work area, index. */
+@media (min-width: 60rem) {
+  .top {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 1;
+    width: var(--rail);
+    height: 4rem;
+  }
+
+  .rail {
+    position: fixed;
+    inset: 4rem auto 0 0;
+    width: var(--rail);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .work {
+    min-height: 100vh;
+    margin-left: var(--rail);
+    padding-top: 3rem;
+  }
+}
+
+/* ---- buttons and fields ---- */
+
+.button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.15rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 0.9375rem/1 var(--sans);
+  cursor: pointer;
+  transition:
+    background-color 140ms,
+    border-color 140ms,
+    color 140ms;
+}
+
+.button:hover:enabled {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+
+.button:active:enabled {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.button.quiet {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+.button.quiet:hover:enabled {
+  border-color: var(--mark);
+}
+
+.button.small {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
   font-size: 0.8125rem;
+}
+
+@media (pointer: coarse) {
+  .button.small {
+    min-height: 2.75rem; /* a finger needs a larger target than a mouse */
+  }
+}
+
+.select {
+  position: relative;
+  display: inline-flex;
+}
+
+.select select {
+  min-height: 2.75rem;
+  padding: 0 2.1rem 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+
+.select select:hover {
+  border-color: var(--quiet);
+}
+
+/* the small arrow of the drop-down, drawn from two borders of a turned square */
+.select::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid var(--quiet);
+  border-bottom: 1.5px solid var(--quiet);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.error {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  color: var(--danger);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---- the question box ---- */
+
+.composer {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.composer-label {
+  display: block;
+  padding: 0.9rem 1rem 0;
   color: var(--quiet);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+#question {
+  display: block;
+  width: 100%;
+  min-height: 4.4rem;
+  padding: 0.3rem 1rem 0.8rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  caret-color: var(--ink);
+  font: 400 1.125rem/1.45 var(--sans);
+  resize: vertical;
+}
+
+#question::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+/* while the question is being typed the ring goes round the whole box, not just the text */
+#question:focus-visible {
+  outline-offset: -2px;
+}
+
+@supports selector(:has(*)) {
+  .composer:has(#question:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  #question:focus-visible {
+    outline: none;
+  }
+}
+
+.composer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.scope {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: auto;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.scope select {
+  font-size: 0.9375rem;
+}
+
+.keys {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+/* the hint is about a keyboard, so it is left out where there is none or no room */
+@media (hover: none), (max-width: 44rem) {
+  .keys {
+    display: none;
+  }
+}
+
+/* ---- the API key, asked for only when the server wants one ---- */
+
+.panel {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.panel h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.key-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 0.9rem 0 0.75rem;
+}
+
+.field {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--ink);
+  font: 400 1rem/1 var(--sans);
+}
+
+/* ---- before the first question ---- */
+
+.intro {
+  max-width: 36rem;
+  margin-top: 3rem;
+}
+
+.intro h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.intro p {
+  color: var(--quiet);
+  line-height: 1.65;
+}
+
+/* ---- the answer ---- */
+
+.answer {
+  margin-top: 3rem;
+}
+
+#answer-title {
+  margin-bottom: 1rem;
+  font: 700 1.625rem/1.2 var(--sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+#answer-title:focus {
+  outline: none; /* it takes the focus only to move a screen reader to the new answer */
+}
+
+.answer-text {
+  max-width: 34em;
+  font: 400 1.3125rem/1.55 var(--serif);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+.meta {
+  margin-top: 0.9rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer h3 {
+  margin: 2.5rem 0 0.25rem;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+/* a number and the word before it stay on one line */
+.keep {
+  white-space: nowrap;
+}
+
+/* A citation: the number in the answer, marked with the highlighter. */
+.cite {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  margin: 0 0.05em;
+  padding: 0 0.3rem;
+  border: 0;
+  border-radius: 3px;
+  background: var(--mark);
+  color: var(--on-mark);
+  font: 700 0.8125rem/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  vertical-align: 0.18em;
+}
+
+button.cite {
+  cursor: pointer;
+  transition:
+    background-color 140ms,
+    color 140ms;
+}
+
+button.cite:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* the number is small, so the area that takes a click or a finger reaches out around it */
+button.cite::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.5rem;
+}
+
+.sources .file {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---- the excerpts under the answer ---- */
+
+.excerpts {
+  margin-top: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.excerpt {
+  border-top: 1px solid var(--line);
+}
+
+.excerpt summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3rem;
+  padding: 0.6rem 0;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.excerpt summary::-webkit-details-marker {
+  display: none;
+}
+
+/* the arrow that shows whether an excerpt is open */
+.excerpt summary::after {
+  content: "";
+  grid-column: 4;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 0.35rem 0.2rem;
+  border-right: 1.5px solid var(--quiet);
+  border-bottom: 1.5px solid var(--quiet);
+  transform: rotate(45deg);
+  transition: transform 180ms var(--ease);
+}
+
+.excerpt[open] summary::after {
+  margin-bottom: -0.2rem;
+  transform: rotate(-135deg);
+}
+
+.excerpt summary:hover .excerpt-file {
+  background: var(--mark);
+  box-shadow: 0 0 0 0.12em var(--mark);
+  color: var(--on-mark);
+}
+
+.excerpt .cite {
+  margin: 0;
+  vertical-align: 0;
+}
+
+/* an excerpt the answer does not cite keeps its number but loses the highlighter */
+.excerpt:not(.cited) .cite {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--quiet);
+  color: var(--quiet);
+}
+
+.excerpt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.8rem;
+}
+
+.excerpt-file {
+  border-radius: 2px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.excerpt-where {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.excerpt-text {
+  max-width: 39rem;
+  margin: 0.1rem 0 1.4rem 2.1rem;
+  font: 400 1.0625rem/1.65 var(--serif);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* When a citation is pressed, its excerpt is marked: the highlighter runs along the text line
+   by line. The colour is a background that grows from nothing to the full length of the text. */
+.excerpt.active .excerpt-text span {
+  background: linear-gradient(var(--mark-soft), var(--mark-soft)) 0 0 / 100% 100% no-repeat;
+  animation: mark 900ms var(--ease);
+}
+
+@keyframes mark {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+/* ---- waiting for an answer: grey lines where the text will be ---- */
+
+.skeleton {
+  max-width: 34rem;
+  margin: 1.1rem 0 1rem;
+}
+
+.skeleton span {
+  display: block;
+  height: 1.05rem;
+  margin-top: 0.8rem;
+  border-radius: 3px;
+  background: var(--line);
+  animation: wait 1.1s ease-in-out infinite alternate;
+}
+
+.skeleton span:nth-child(2) {
+  width: 92%;
+  animation-delay: 150ms;
+}
+
+.skeleton span:nth-child(3) {
+  width: 58%;
+  animation-delay: 300ms;
+}
+
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+#wait-seconds {
+  font-variant-numeric: tabular-nums;
+}
+
+.foot {
+  margin-top: 4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+/* ---- the side panel: the state of the index ---- */
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 3.5rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
 }
 
 .dot {
@@ -155,222 +757,56 @@ ul {
   background: var(--quiet);
 }
 
-.pill[data-state="up"] .dot {
+.status[data-state="up"] .dot {
   background: var(--ok);
 }
 
-.pill[data-state="down"] .dot {
+.status[data-state="down"] {
+  color: var(--danger);
+}
+
+.status[data-state="down"] .dot {
   background: var(--danger);
 }
 
-.top-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.25rem;
-  color: var(--primary);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  text-decoration: none;
+.rail-section {
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--line);
 }
 
-.top-link:hover {
-  text-decoration: underline;
+.rail-section + .rail-section {
+  margin-top: 2rem;
 }
 
-/* ---- layout ---- */
-
-.wrap {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0 1rem 3rem;
-  display: grid;
-  gap: 1.25rem;
+.rail h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
 }
 
-.hero {
-  display: grid;
-  gap: 0.75rem;
-  padding-top: 1.5rem;
+.rail h2 + .note {
+  margin-top: 0.35rem;
 }
 
-h1 {
-  font-size: clamp(2rem, 6vw, 3rem);
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-h1 em {
-  font-style: normal;
-  color: var(--primary);
-}
-
-.lead {
-  max-width: 38rem;
-  color: var(--quiet);
-  font-size: 1.0625rem;
-}
-
-h2 {
-  font-size: 1.3125rem;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-}
-
-h3 {
-  margin-top: 1.25rem;
-  margin-bottom: 0.5rem;
-  font-size: 0.8125rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--quiet);
-}
-
-.card {
-  position: relative;
-  overflow: hidden;
-  padding: 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--shadow);
-}
-
-.card-head {
+.rail-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
+  gap: 1rem;
 }
 
-.grid {
-  display: grid;
-  gap: 1.25rem;
-  align-items: start;
-}
-
-@media (min-width: 54rem) {
-  .grid {
-    grid-template-columns: 1.15fr 1fr;
-  }
-}
-
-/* ---- form parts ---- */
-
-.label {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-weight: 600;
-}
-
-.label.small {
-  font-size: 0.8125rem;
+.count {
+  margin-left: 0.3rem;
   color: var(--quiet);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
-textarea,
-select,
-input[type="password"] {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--fg);
-  font: inherit;
-  transition: border-color 0.15s ease;
-}
-
-textarea {
-  display: block;
-  min-height: 4.25rem;
-  resize: vertical;
-}
-
-textarea::placeholder {
-  color: var(--quiet);
-  opacity: 0.8;
-}
-
-textarea:hover,
-select:hover,
-input[type="password"]:hover {
-  border-color: var(--primary);
-}
-
-.ask-row,
-.key-row,
 .sync-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.85rem;
-}
-
-.ask-row {
-  justify-content: space-between;
-}
-
-.field {
-  min-width: 11rem;
-}
-
-.field.grow {
-  flex: 1;
-}
-
-.button {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--soft);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-}
-
-.button:hover {
-  border-color: var(--primary);
-}
-
-.button:active {
-  transform: scale(0.98);
-}
-
-.button.primary {
-  min-width: 7.5rem;
-  border-color: transparent;
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.button.primary:hover {
-  background: var(--primary-strong);
-}
-
-.button.ghost {
-  border-color: transparent;
-  background: transparent;
-  color: var(--primary);
-}
-
-.button.ghost:hover {
-  background: var(--soft);
-}
-
-.button:disabled {
-  opacity: 0.65;
-  cursor: progress;
+  gap: 0.25rem 1rem;
+  margin-top: 0.9rem;
 }
 
 .check {
@@ -378,321 +814,142 @@ input[type="password"]:hover {
   align-items: center;
   gap: 0.5rem;
   min-height: 2.75rem;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
 .check input {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--primary);
-}
-
-.hint {
-  margin-top: 0.6rem;
-  font-size: 0.875rem;
-  color: var(--quiet);
-}
-
-.meta {
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-  color: var(--quiet);
-}
-
-.meta[data-state="completed"] {
-  color: var(--ok);
-}
-
-.meta[data-state="failed"] {
-  color: var(--danger);
-}
-
-.error {
-  margin-top: 0.75rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--danger);
-  border-radius: 10px;
-  background: var(--soft);
-  color: var(--danger);
-  font-size: 0.9375rem;
-  overflow-wrap: anywhere;
-}
-
-/* the border of the question box glows softly, on and off, while an answer is on its way */
-.ask.busy {
-  animation: wait 1.2s ease-in-out infinite;
-}
-
-@keyframes wait {
-  50% {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 4px var(--glow-a), var(--shadow);
-  }
-}
-
-/* ---- the answer ---- */
-
-.answer {
-  animation: rise 0.22s ease-out;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-#answer-title:focus {
-  outline: none;
-}
-
-.answer-text {
-  font-size: 1.0625rem;
-  line-height: 1.75;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.cite {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  margin: 0 0.05rem;
-  padding: 0 0.35rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--primary);
-  font-family: var(--mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1;
-  vertical-align: 0.1em;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-/* the badge is small, so the area that reacts to a finger is made larger than what is drawn */
-.cite::after {
-  content: "";
-  position: absolute;
-  inset: -0.6rem;
-}
-
-.cite:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.cite.still {
+  width: 1.05rem;
+  height: 1.05rem;
   margin: 0;
-  cursor: inherit;
+  accent-color: var(--mark);
 }
 
-.cite.still::after {
-  content: none;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.chip {
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--soft);
-  font-size: 0.875rem;
-}
-
-.file {
+.sync-status {
+  margin-top: 1.1rem;
   font-weight: 600;
-  color: var(--fg);
-  overflow-wrap: anywhere;
 }
 
-a.file {
-  color: var(--accent);
-  text-decoration: none;
+.sync-status[data-state="failed"] {
+  color: var(--danger);
 }
 
-a.file:hover {
-  text-decoration: underline;
-}
-
-.excerpt {
-  margin-top: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg);
-}
-
-.excerpt.cited {
-  border-color: var(--primary);
-}
-
-.excerpt summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.6rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.85rem;
-  cursor: pointer;
-  list-style: none;
-}
-
-.excerpt summary::-webkit-details-marker {
-  display: none;
-}
-
-/* a small arrow that turns when the excerpt is open */
-.excerpt summary::after {
-  content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-left: auto;
-  border-right: 2px solid var(--quiet);
-  border-bottom: 2px solid var(--quiet);
-  transform: rotate(45deg);
-  transition: transform 0.15s ease;
-}
-
-.excerpt[open] summary::after {
-  transform: rotate(-135deg);
-}
-
-.excerpt-file {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.excerpt-where {
-  font-size: 0.8125rem;
-  color: var(--quiet);
-}
-
-.tag {
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.excerpt-text {
-  padding: 0 0.85rem 0.85rem;
-  color: var(--quiet);
-  font-size: 0.9375rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* ---- documents and sync ---- */
-
-.count {
-  margin-left: 0.35rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--quiet);
-  font-family: var(--mono);
-  font-size: 0.8125rem;
-}
-
-.count:empty {
-  display: none;
-}
-
-.docs {
-  max-height: 30rem;
-  overflow: auto;
-}
-
-.doc {
-  padding: 0.7rem 0;
-  border-top: 1px solid var(--line);
-}
-
-.doc:first-child {
-  border-top: 0;
-}
-
-.doc-facts {
-  font-size: 0.8125rem;
-  color: var(--quiet);
-}
-
+/* the five counts of a sync, as a short table: name on the left, number on the right */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 0.5rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .stat {
-  display: flex;
-  flex-direction: column-reverse;
-  padding: 0.55rem 0.5rem;
-  border-radius: 10px;
-  background: var(--soft);
+  display: contents;
+}
+
+.stat dt,
+.stat dd {
+  padding: 0.38rem 0;
+  border-top: 1px solid var(--line);
 }
 
 .stat dt {
-  font-size: 0.75rem;
   color: var(--quiet);
 }
 
 .stat dd {
-  font-family: var(--mono);
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
-#sync-report {
-  margin-top: 1rem;
+.stat[data-warn] dd {
+  color: var(--danger);
+}
+
+#sync-folders {
+  margin-top: 0.75rem;
+}
+
+.rail h3 {
+  margin-top: 1.1rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
 }
 
 .problems {
-  margin-top: 0.6rem;
-  font-size: 0.875rem;
+  margin-top: 0.35rem;
   color: var(--quiet);
+  font-size: 0.8125rem;
 }
 
 .problems li {
-  padding: 0.35rem 0;
+  padding: 0.5rem 0;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 
+.problems li:first-child {
+  border-top: 0;
+}
+
 .problems strong {
-  color: var(--fg);
+  color: var(--ink);
+  font-weight: 600;
 }
 
-.foot {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0 1rem 2.5rem;
-  font-size: 0.8125rem;
+.docs {
+  margin-top: 0.75rem;
+}
+
+.doc {
+  position: relative;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.doc .file {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-decoration: none; /* a list of files needs no underline to read as something to open */
+}
+
+/* the whole row of a document opens the file, not only its name */
+.doc a.file::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.doc-facts {
+  margin-top: 0.2rem;
   color: var(--quiet);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
-/* people who ask their computer for less motion get none of the movement above */
+/* ---- a narrow screen ---- */
+
+@media (max-width: 36rem) {
+  #answer-title {
+    font-size: 1.375rem;
+  }
+
+  .answer-text {
+    font-size: 1.1875rem;
+  }
+
+  .excerpt-text {
+    margin-left: 0;
+  }
+}
+
+/* ---- for people who have asked their computer for less movement ---- */
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation: none !important;
     transition: none !important;
-    scroll-behavior: auto !important;
   }
 }
