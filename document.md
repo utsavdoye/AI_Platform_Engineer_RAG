@@ -46,6 +46,9 @@ The service has two main buttons:
 - `POST /sync-drive` reads the Drive folder and prepares the documents for searching.
 - `POST /ask` takes a question and answers it from those documents.
 
+There is also a small **web page** at `http://localhost:8000`. It presses those two buttons for you:
+a box for the question, the answer with its sources, and a button that runs the sync.
+
 This way of working has a name: **RAG**, retrieval-augmented generation. In plain words: *look it up
 first, then write the answer from what you found.*
 
@@ -65,6 +68,7 @@ first, then write the answer from what you found.*
 | Exceptional: metadata filtering | `Filters` in `app/api/schemas.py`, `search` in `app/search/store.py` |
 | Exceptional: async pipeline | `app/pipeline/jobs.py` |
 | README, sample queries | `README.md`, `docs/SAMPLE_QUERIES.md` |
+| Added: a web page | `app/web/` (three files), served by `home` and `page_file` in `app/api/main.py` |
 
 The folder names (`connectors`, `processing`, `embedding`, `search`, `api`) are the ones the brief
 drew. Two were added: `pipeline` (runs the steps in order) and `rag` (builds the answer).
@@ -190,6 +194,7 @@ app/
   api/main.py            the endpoints
   api/schemas.py         the shape of requests and replies
   api/security.py        the optional API key
+  web/                   the web page: index.html, styles.css, app.js
 tests/                   one test file per module
 samples/                 five made-up policy documents to try it with
 docs/                    requirements, architecture, decisions, sample output
@@ -478,6 +483,29 @@ Two caches:
 A cache can serve stale data, so it has to be emptied at the right moment: **whenever a sync changes
 the index**, all cached answers are thrown away. Failed LLM calls are never cached.
 
+### The web page
+
+Open `http://localhost:8000` and there is a page instead of raw JSON. It was added last, because the
+brief asks for an API. It is three files in `app/web/`:
+
+- `index.html` is the skeleton: the question box, an empty place for the answer, the document list
+  and the sync button.
+- `styles.css` is the look. Every colour is named once at the top, with a second set for dark mode.
+- `app.js` is the behaviour, and it is short because it does no thinking. It calls the same four
+  endpoints you would call with curl and puts the replies on the page.
+
+What happens when you press **Ask**: the script sends `POST /ask`, gets back the same JSON as in
+section 9, and shows it. Every `[1]` in the answer becomes a small button. Pressing it opens
+excerpt 1, the exact text the model was given, so a reader can check a statement in one click.
+
+What happens when you press **Sync now**: the script sends `POST /sync-drive`, gets a job id straight
+away (the async pipeline above), and then asks `GET /sync-drive/{id}` once a second until the job is
+done. That is why the counters move while the sync runs.
+
+There is no React and no build step, for the same reason there is no LangChain: three plain files
+can be read from top to bottom. The page also has no powers of its own. It can do nothing that curl
+could not, and if `API_KEY` is set it has to be given the key like every other caller.
+
 ### Also added
 
 - **API key.** If `API_KEY` is set, every endpoint except `/health` needs it in an `X-API-Key` header.
@@ -486,7 +514,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**232 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**245 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it
@@ -557,6 +585,12 @@ None of these showed up in unit tests. They showed up when real documents went t
   talk to a service on your machine from your browser (this trick is called DNS rebinding). Such a
   request still carries the page's domain in its `Host` header, so the API refuses every request that
   is not addressed to a name in `ALLOWED_HOSTS` (by default `localhost` and `127.0.0.1`).
+- **The web page shows text as text.** An answer, a file name or an excerpt comes from a document or
+  from the model, so it could contain `<script>`. The page never builds HTML from it. It uses
+  `textContent`, which shows the characters and nothing else. As a second wall the page is sent with
+  a Content-Security-Policy, a rule the browser enforces: run scripts and styles from this service
+  only. Even if markup slipped through, a script inside it would not run. A link to a file is used
+  only if it starts with `https:`, and the API key is kept in memory, never in browser storage.
 - **Errors do not leak.** A caller sees "OpenSearch is not reachable". The details go to the server
   log only.
 - **Runs as a normal user in Docker**, not as root.
@@ -754,6 +788,16 @@ I wanted to be able to explain every step. The whole pipeline is a few hundred l
 `status: ok` means the API process is alive. `opensearch` reports separately whether the database can
 be reached. Docker uses this endpoint to decide whether the container is healthy.
 
+**Why is the web page plain JavaScript and not React?**
+It is one screen with four calls to the API. A framework would add a build step and hundreds of
+dependencies to do what about 300 lines do. The page also loads nothing from another site, so it
+works offline and there is no outside code to trust.
+
+**A document contains `<script>alert(1)</script>`. What happens when it shows up in an answer?**
+It is shown as those characters. The script puts all text on the page with `textContent`, never as
+HTML, and a test fails if someone adds `innerHTML` later. On top of that the browser is told, through
+the Content-Security-Policy header, to run only scripts that come from the service itself.
+
 ## 14. Run it yourself
 
 The full steps are in the [README](README.md). The short version, once the Google key file and `.env`
@@ -773,14 +817,15 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"que
 
 **A two-minute demo for an interview:**
 
-1. Open `http://localhost:8000`. It sends the browser on to the docs page (`/docs`), which FastAPI
-   builds from the code: every endpoint is listed and can be tried from the page.
-2. Run the sync and show the report: 5 found, 5 indexed.
-3. Run it again: 0 indexed, 5 skipped. That is incremental sync.
-4. Ask "What is our refund policy?" and point at `sources` and the excerpt numbers.
-5. Ask it again and point at `"cached": true`.
+1. Open `http://localhost:8000`. This is the web page. Everything it does goes through the API.
+2. Press **Sync now** and show the report: 5 found, 5 indexed.
+3. Press it again: 0 indexed, 5 unchanged. That is incremental sync.
+4. Ask "What is our refund policy?". Point at the source, then click a number to open its excerpt.
+5. Ask it again and point at "from the cache" next to the time.
 6. Ask "Who won the 1998 football World Cup?" and show that it refuses instead of inventing.
-7. Ask with `"filters": {"file_type": "md"}` and show that only the Markdown file is searched.
+7. Choose "Markdown files" under **Search in** and ask again: only the Markdown file is searched.
+8. Open `http://localhost:8000/docs` to show the same endpoints as raw JSON. FastAPI builds that
+   page from the code.
 
 ## 15. What I would do next
 
