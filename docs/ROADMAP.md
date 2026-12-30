@@ -28,6 +28,7 @@ Folders, settings, linting, tests, `.env.example`, and a health check that runs.
 - FR-11 Caching
 - FR-12 API key
 - FR-14 Folders left out of the index
+- FR-15 Web page
 
 ## M4 Ship
 

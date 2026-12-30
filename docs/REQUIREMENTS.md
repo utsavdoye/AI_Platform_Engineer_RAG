@@ -125,6 +125,18 @@ deployment needs. Could = bonus.
 3. The sync report names the folders that were left out.
 4. A document indexed before its folder went on the list is removed by the next sync.
 
+### FR-15 Web page (Could, Added)
+
+1. `GET /` serves a page where a question can be asked. The answer is shown with its sources, and each
+   `[n]` in it opens the excerpt it points to.
+2. The page lists the indexed documents, starts a sync and shows its progress and its report.
+3. The page is three static files with no framework and nothing loaded from another site. Only those
+   files can be fetched under `/static/`. Any other name answers 404.
+4. The page is served with a Content-Security-Policy that allows scripts and styles from the service
+   only. Its script puts text from documents and from the model on the page as text, never as HTML.
+5. The page opens without a key. When `API_KEY` is set it asks for the key, sends it in `X-API-Key`
+   and keeps it in memory only.
+
 ## Non-functional requirements
 
 - **Grounded:** an answer comes from the documents or the service says it does not know.
@@ -132,8 +144,8 @@ deployment needs. Could = bonus.
 - **Secrets:** credentials and keys come from the environment or an ignored folder, never from git.
 - **Testable offline:** the unit tests need no Google account, no OpenSearch and no model download.
 - **Explainable:** no framework between the code and the pipeline. Every step is a plain function.
-- **Easy to try:** the base address opens the interactive docs page, where every endpoint can be run
-  from a browser.
+- **Easy to try:** the base address opens a web page for asking and syncing, and `/docs` lists every
+  endpoint and lets each one be run from a browser.
 
 ## Business rules
 
@@ -155,7 +167,7 @@ deployment needs. Could = bonus.
 ## Out of scope
 
 - Scanned PDFs (OCR), spreadsheets, slides, images.
-- A web page. Per-user Drive permissions. Chat history.
+- Per-user Drive permissions. Chat history.
 - Hybrid keyword + vector search and re-ranking.
 
 ## Open questions
