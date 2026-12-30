@@ -7,6 +7,7 @@ async client lets several downloads overlap. google-auth turns the service-accou
 import asyncio
 import random
 import re
+import unicodedata
 from dataclasses import dataclass
 
 import httpx
@@ -30,6 +31,17 @@ _HINTS = {
 
 class DriveError(Exception):
     """Drive refused or failed. The message says what to check."""
+
+
+def _folder_key(name: str) -> str:
+    """The form in which a folder name is compared with the exclude list.
+
+    Names that look the same on screen can be different characters: "é" is one character or "e"
+    plus an accent mark, capitals differ from small letters, and a zero-width space shows nothing.
+    """
+    name = unicodedata.normalize("NFKC", name)
+    name = "".join(ch for ch in name if unicodedata.category(ch) != "Cf")  # characters with no width
+    return name.strip().casefold()
 
 
 @dataclass(frozen=True)
@@ -114,6 +126,7 @@ class DriveClient:
             raise DriveError("GDRIVE_FOLDER_ID may only contain letters, digits, '-' and '_'")
         found: dict[str, DriveFile] = {}
         self.skipped_folders = []
+        excluded = {_folder_key(name) for name in C.GDRIVE_EXCLUDE_FOLDERS}
         folders, visited = [folder_id], {folder_id}
         while folders:
             folder = folders.pop()
@@ -128,7 +141,7 @@ class DriveClient:
                 page = (await self._get("/files", params)).json()
                 for f in page.get("files", []):
                     if f["mimeType"] == FOLDER:
-                        if f["name"].strip().lower() in C.GDRIVE_EXCLUDE_FOLDERS:
+                        if _folder_key(f["name"]) in excluded:
                             # not entered, so nothing below it is listed, downloaded or indexed
                             self.skipped_folders.append(f["name"])
                         elif f["id"] not in visited and _ID.fullmatch(f["id"]):

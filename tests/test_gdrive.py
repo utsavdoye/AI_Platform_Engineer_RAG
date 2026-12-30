@@ -106,6 +106,35 @@ def test_folders_on_the_exclude_list_are_not_entered(monkeypatch):
     assert sorted(drive.skipped_folders) == ["Archive", "RESTRICTED"]  # any depth, any letter case
 
 
+def test_an_excluded_folder_is_found_in_any_unicode_form_of_its_name(monkeypatch):
+    # "é" can be one character, or "e" followed by an accent mark (the form a Mac writes). A name
+    # can also carry a character that takes no space. Each looks the same as the listed name.
+    monkeypatch.setattr(C, "GDRIVE_EXCLUDE_FOLDERS", ["caf\u00e9", "stra\u00dfe", "restricted"])
+    tree = {
+        "root": [
+            drive_json("a", "Cafe\u0301", FOLDER),
+            drive_json("b", "STRASSE", FOLDER),
+            drive_json("c", "Restricted\u200b", FOLDER),
+            drive_json("1", "top.pdf", PDF),
+        ],
+        "a": [],
+        "b": [],
+        "c": [],
+    }
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.params["q"].split("'")[1])
+        return httpx.Response(200, json={"files": tree[asked[-1]]})
+
+    drive = client_for(handler)
+    files = asyncio.run(drive.list_files("root"))
+
+    assert asked == ["root"]  # none of the three folders is opened
+    assert len(drive.skipped_folders) == 3
+    assert [f.name for f in files] == ["top.pdf"]
+
+
 def test_an_empty_exclude_list_reads_every_folder(monkeypatch):
     monkeypatch.setattr(C, "GDRIVE_EXCLUDE_FOLDERS", [])
     tree = {"root": [drive_json("old", "Archive", FOLDER)], "old": [drive_json("3", "refunds_2024.pdf", PDF)]}
