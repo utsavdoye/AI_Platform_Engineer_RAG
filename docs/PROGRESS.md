@@ -7,7 +7,7 @@ An item is marked done once its checks have passed.
 | M0 Foundation | Done | `pytest`, `ruff`, and `GET /health` on a running server |
 | FR-01 Google Drive connector | Done | 16 tests in `tests/test_gdrive.py` against a fake Drive at the HTTP level. Run on a real Drive folder through a service account on 30 Dec 2026: sub-folders, PDFs, text files and Google Docs |
 | FR-02 Text extraction and cleaning | Done | 28 tests in `tests/test_extract.py` and `tests/test_clean.py`, with real PDF and .docx bytes built in the tests |
-| FR-03 Chunking with metadata | Done | 27 tests in `tests/test_chunker.py`; the metadata fields are attached and tested with the sync pipeline (FR-06) |
+| FR-03 Chunking with metadata | Done | 29 tests in `tests/test_chunker.py`; the metadata fields are attached and tested with the sync pipeline (FR-06) |
 | FR-04 Embeddings | Done | 6 offline tests in `tests/test_embedder.py`, plus one with the real model (`RUN_SLOW=1`): 384 dimensions, a refund question lands next to the refund text |
 | FR-05 Vector storage and search | Done | 7 tests in `tests/test_store.py`, each run against OpenSearch 3.10 in Docker and against the in-memory stand-in the other tests use |
 | FR-06 Sync pipeline | Done | 10 tests in `tests/test_sync.py` (one writes into a real OpenSearch) and 4 in `tests/test_api.py`, with a fake Drive. On the real Drive folder: a first sync, a sync with nothing changed, then a new file version, a rename and a delete (`docs/SAMPLE_QUERIES.md`, "A harder folder") |

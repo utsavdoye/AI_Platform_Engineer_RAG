@@ -165,4 +165,7 @@ readable when a long table is split over two chunks, because it no longer needs 
 This works where the columns are known: Word tables and the Markdown tables of a Google Doc. A PDF
 gives a table as lines of numbers with no cell borders, so those lines are only kept one per row
 and are not taken for headings.
-
+Every column name is written into every row, so naming has limits. A first-row cell longer than 60
+characters is not used as a name, and naming stops once it has added 1,000,000 characters to one
+document. Rows past a limit keep their own text. Without these, a file of 1 MB with one long
+"column name" above many short rows would ask for gigabytes of memory.

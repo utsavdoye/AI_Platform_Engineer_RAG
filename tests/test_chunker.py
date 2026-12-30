@@ -5,6 +5,7 @@ import time
 import pytest
 
 from app import config as C
+from app.processing import chunker
 from app.processing.chunker import chunk_pages, is_heading
 
 
@@ -150,6 +151,25 @@ def test_table_row_with_a_different_number_of_cells_is_left_as_it_is():
         "A: HR | B: INR",  # all capitals, but a table row is never a heading
     ]
     assert chunk.section == ""
+
+
+def test_a_long_column_name_is_not_copied_into_every_row():
+    # The cells of the first row go into every row below it. A "name" of 5,000 characters above
+    # 1,000 rows would turn a file of 20 KB into 5 MB of chunks.
+    text = "\n".join(["| " + "x" * 5000 + " | Days |"] + ["| Intern | 6 |"] * 1000)
+    chunks = chunk_pages([(None, text)])
+    assert sum(len(c.text) for c in chunks) < 2 * len(text)
+    assert chunks[-1].text.endswith("| Intern | 6 |")  # rows under such a header keep their own text
+
+
+def test_naming_stops_once_it_has_added_too_much_to_one_document(monkeypatch):
+    # Every named row is longer than the row it came from. The total is capped per document, so
+    # a table of a million short rows cannot grow into many times the size of its file.
+    monkeypatch.setattr(chunker, "_MAX_NAMING_CHARS", 100, raising=False)
+    text = "\n".join(["| Employment type | Earned leave |"] + ["| Intern | 6 |"] * 40)
+    lines = "\n".join(c.text for c in chunk_pages([(None, text)])).splitlines()
+    assert lines[1] == "Employment type: Intern | Earned leave: 6"
+    assert lines[-1] == "| Intern | 6 |"
 
 
 def test_number_rows_of_a_pdf_table_keep_their_lines_and_are_not_headings():

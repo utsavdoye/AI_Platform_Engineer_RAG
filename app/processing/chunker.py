@@ -42,6 +42,8 @@ _MAX_HEADING_CHARS = 200  # no real heading is longer than this
 _BULLET = re.compile(r"^(?:[-*•–]|\(?[a-z0-9]{1,2}[.)])\s")
 _NUMBERING = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
 _TABLE_RULE = re.compile(r"\|[\s:|-]+")  # the "| --- | --- |" line under a Markdown table's header
+_MAX_COLUMN_NAME_CHARS = 60  # a longer cell in the first row is a sentence, not a column name
+_MAX_NAMING_CHARS = 1_000_000  # the most that naming table rows may add to one document
 # a sentence ends at . ! or ? followed by a space and a capital letter, digit or opening quote
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[\"'(\[]?[A-Z0-9])")
 
@@ -105,6 +107,9 @@ def _named_cells(row: str, header: list[str]) -> tuple[str, list[str]]:
         return row, cells
     if len(cells) != len(header):  # a merged cell or a stray '|': better left alone than mislabelled
         return row, header
+    if any(len(name) > _MAX_COLUMN_NAME_CHARS for name in header):
+        # every name is written into every row, so a long one would multiply the size of the table
+        return row, header
     named = [f"{name}: {cell}" if name else cell for name, cell in zip(header, cells, strict=True)]
     return " | ".join(named), header
 
@@ -130,6 +135,7 @@ def _units(pages: list[Page]) -> list[_Unit]:
         paragraph.clear()
 
     header: list[str] = []  # the column names of the Markdown table being read
+    added = 0  # characters that naming table rows has added to this document so far
     for page, text in pages:
         paragraph: list[str] = []
         for line in text.split("\n"):
@@ -146,8 +152,13 @@ def _units(pages: list[Page]) -> list[_Unit]:
                 close(paragraph, page)
                 if _TABLE_RULE.fullmatch(line):
                     continue
-                if line.startswith("|"):
-                    line, header = _named_cells(line, header)
+                # A named row is longer than the row it came from. Past _MAX_NAMING_CHARS the
+                # remaining rows keep their own text, so a table of very many short rows
+                # cannot grow into many times the size of its file.
+                if line.startswith("|") and added <= _MAX_NAMING_CHARS:
+                    named, header = _named_cells(line, header)
+                    added += len(named) - len(line)
+                    line = named
                 units.append(_Unit(line, page, section, new_line=True))
             elif heading:
                 close(paragraph, page)
