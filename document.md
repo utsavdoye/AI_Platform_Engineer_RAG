@@ -486,7 +486,7 @@ the index**, all cached answers are thrown away. Failed LLM calls are never cach
 
 ## 11. How we know it works
 
-**231 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**232 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it
@@ -773,7 +773,8 @@ curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' -d '{"que
 
 **A two-minute demo for an interview:**
 
-1. Open `http://localhost:8000/docs`. Every endpoint is listed and can be tried from the page.
+1. Open `http://localhost:8000`. It sends the browser on to the docs page (`/docs`), which FastAPI
+   builds from the code: every endpoint is listed and can be tried from the page.
 2. Run the sync and show the report: 5 found, 5 indexed.
 3. Run it again: 0 indexed, 5 skipped. That is incremental sync.
 4. Ask "What is our refund policy?" and point at `sources` and the excerpt numbers.
