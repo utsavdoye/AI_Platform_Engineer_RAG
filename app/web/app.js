@@ -222,8 +222,11 @@ function showAnswer(reply, seconds) {
       keep.append(mark[0]);
       piece = piece.slice(mark[0].length);
     }
-    const text = piece.replace(/\s+$/, "");
-    const cut = text.search(/\S*$/); // where the last word starts
+    // The last word is found by stepping back from the end, 25 letters at most. A search with a
+    // pattern would start again at every letter of a very long answer and freeze the page.
+    const text = piece.trimEnd();
+    let cut = text.length; // where the last word starts
+    while (cut > 0 && text.length - cut <= 24 && text[cut - 1].trim()) cut -= 1;
     const lastWord = text.slice(cut);
     if (!isNumber(pieces[i + 1]) || lastWord.length > 24) {
       keep = null;

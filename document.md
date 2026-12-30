@@ -528,7 +528,7 @@ could not, and if `API_KEY` is set it has to be given the key like every other c
 
 ## 11. How we know it works
 
-**246 automated tests.** They run in a few seconds and need no Google account, no LLM and no
+**247 automated tests.** They run in a few seconds and need no Google account, no LLM and no
 internet. That works because every outside system is replaced by a stand-in:
 
 - **Drive** is faked at the HTTP level. The real connector code runs. Only the network is fake, and it

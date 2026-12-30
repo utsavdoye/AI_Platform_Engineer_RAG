@@ -79,6 +79,15 @@ def test_the_script_never_puts_text_on_the_page_as_html():
         assert risky not in script
 
 
+def test_the_script_has_no_pattern_that_slows_down_on_a_long_answer():
+    # A pattern such as /\\s+$/ starts again at every space of a long run of spaces, so the work
+    # grows with the square of the length. The answer comes from the model and has no length
+    # limit, so one such pattern lets a document freeze the reader's browser tab.
+    script = (WEB / "app.js").read_text()
+
+    assert not re.search(r"[+*]\$/", script)
+
+
 def test_the_page_opens_without_a_key_while_the_api_still_asks_for_one(client, monkeypatch):
     monkeypatch.setattr(C, "API_KEY", "s3cret-key")
 
